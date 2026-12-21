@@ -1,39 +1,1382 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wi-Fi 3D Optimizer</title>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #101827;
+  color: #e5e7eb;
+  font-family: Arial, sans-serif;
+}
+
+header {
+  padding: 16px 20px;
+  background: #172338;
+  border-bottom: 1px solid #334155;
+}
+
+header h1 { margin: 0; font-size: 21px; }
+
+header p {
+  margin: 6px 0 0;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+main {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  min-height: calc(100vh - 70px);
+}
+
+#panel {
+  padding: 16px;
+  background: #172338;
+  border-right: 1px solid #334155;
+  overflow-y: auto;
+  max-height: calc(100vh - 70px);
+}
+
+.section {
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #334155;
+}
+
+.section h2 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: #93c5fd;
+}
+
+label {
+  display: block;
+  margin: 12px 0 5px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+select, input[type="range"] { width: 100%; }
+
+select {
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #475569;
+  background: #0f172a;
+  color: white;
+}
+
+input[type="range"] { accent-color: #38bdf8; }
+
+.value {
+  float: right;
+  color: #38bdf8;
+  font-weight: bold;
+}
+
+button {
+  width: 100%;
+  padding: 10px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: #2563eb;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:hover { background: #1d4ed8; }
+button.secondary { background: #334155; }
+button.danger { background: #991b1b; }
+
+.stat {
+  display: flex;
+  justify-content: space-between;
+  margin: 9px 0;
+  font-size: 13px;
+}
+
+.stat strong { color: #38bdf8; }
+
+#viewer {
+  position: relative;
+  min-width: 0;
+  min-height: 650px;
+  height: calc(100vh - 70px);
+  overflow: hidden;
+  background: #101827;
+}
+
+#canvas-container {
+  width: 100%;
+  height: 100%;
+  min-height: 650px;
+  touch-action: none;
+}
+
+#hint {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 8px 10px;
+  background: rgba(15,23,42,.88);
+  color: #cbd5e1;
+  border-radius: 6px;
+  font-size: 11px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+#viewLabels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.view-label {
+  position: absolute;
+  padding: 5px 8px;
+  background: rgba(15,23,42,.8);
+  border: 1px solid #475569;
+  border-radius: 5px;
+  color: #e2e8f0;
+  font-size: 11px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+#status {
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.6;
+  margin-top: 10px;
+}
+
+.note {
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.remote-floor-info {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 8px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.remote-floor-info strong { color: #38bdf8; }
+
+#roomGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.room-cell {
+  min-width: 0;
+  min-height: 66px;
+  margin: 0;
+  padding: 6px 2px;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  background: #263449;
+  color: #e2e8f0;
+  font-size: 10px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.room-cell:hover { background: #334155; }
+
+.room-cell.has-ap {
+  border: 2px solid #38bdf8;
+  background: #164e63;
+}
+
+.room-cell.priority-medium { box-shadow: inset 0 -4px #eab308; }
+.room-cell.priority-high { box-shadow: inset 0 -4px #ef4444; }
+
+.room-cell .room-name {
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.room-cell .room-ap {
+  color: #7dd3fc;
+  font-weight: bold;
+  font-size: 11px;
+}
+
+.room-cell .room-priority {
+  font-size: 10px;
+  font-weight: bold;
+}
+
+.room-cell.priority-medium .room-priority { color: #facc15; }
+.room-cell.priority-high .room-priority { color: #fca5a5; }
+.room-cell.priority-normal .room-priority { color: #94a3b8; }
+
+.priority-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.priority-key span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.priority-mark {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+@media (max-width: 850px) {
+  main { grid-template-columns: 1fr; }
+
+  #panel {
+    border-right: 0;
+    border-bottom: 1px solid #334155;
+    max-height: none;
+  }
+
+  #viewer {
+    height: 65vh;
+    min-height: 480px;
+  }
+
+  #canvas-container { min-height: 480px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Wi-Fi 3D Optimizer</h1>
+  <p>3D建物モデルを用いた、予算制約付きWi-Fiアクセスポイント配置シミュレーター</p>
+</header>
+
+<main>
+
+<aside id="panel">
+
+  <div class="section">
+    <h2>建物・表示設定</h2>
+
+    <label>表示モード</label>
+    <select id="viewMode">
+      <option value="single">単独フロア表示</option>
+      <option value="quad">4分割比較（1〜4階）</option>
+      <option value="overview">建物全体表示</option>
+    </select>
+
+    <label>表示する階（単独表示用）</label>
+    <select id="floorFilter">
+      <option value="1">1階</option>
+      <option value="2">2階</option>
+      <option value="3">3階</option>
+      <option value="4">4階</option>
+      <option value="5">5階</option>
+    </select>
+
+    <label>壁の表示</label>
+    <select id="wallMode">
+      <option value="transparent">半透明</option>
+      <option value="opaque">不透明</option>
+      <option value="hidden">非表示</option>
+    </select>
+
+    <p class="note">
+      部屋の色は簡易電波モデルによる推定状態です。
+      優先度は左側の2D操作パネルから自由に設定できます。
+    </p>
+  </div>
+
+  <div class="section">
+    <h2>2D操作リモコン</h2>
+
+    <label>操作する階</label>
+    <select id="remoteFloor">
+      <option value="1">1階</option>
+      <option value="2">2階</option>
+      <option value="3">3階</option>
+      <option value="4">4階</option>
+      <option value="5">5階</option>
+    </select>
+
+    <label>操作モード</label>
+    <select id="editMode">
+      <option value="ap">AP配置・解除</option>
+      <option value="priority">優先度設定</option>
+    </select>
+
+    <div id="priorityControls">
+      <label>設定する優先度</label>
+      <select id="priorityLevel">
+        <option value="0">通常（重み1）</option>
+        <option value="1">中優先（重み2）</option>
+        <option value="2">高優先（重み3）</option>
+      </select>
+    </div>
+
+    <div class="remote-floor-info">
+      <span>この階のAP：<strong id="floorAPCount">0台</strong></span>
+      <span>優先部屋：<strong id="floorPriorityCount">0室</strong></span>
+    </div>
+
+    <div id="roomGrid"></div>
+
+    <div class="priority-key">
+      <span><i class="priority-mark" style="background:#64748b"></i>通常</span>
+      <span><i class="priority-mark" style="background:#eab308"></i>中優先</span>
+      <span><i class="priority-mark" style="background:#ef4444"></i>高優先</span>
+      <span><i class="priority-mark" style="background:#38bdf8"></i>AP設置</span>
+    </div>
+
+    <button id="resetPriorityBtn" class="secondary">
+      全室の優先度を通常に戻す
+    </button>
+
+    <p class="note">
+      AP配置モードでは部屋をタップして設置・解除します。
+      優先度設定モードでは選択した優先度を部屋に適用します。
+      AP配置と優先度設定は独立しており、一方を変更しても他方は消えません。
+    </p>
+  </div>
+
+  <div class="section">
+    <h2>検証条件</h2>
+
+    <label>
+      予算
+      <span class="value" id="budgetValue">300,000円</span>
+    </label>
+    <input id="budget" type="range" min="50000" max="1000000" step="10000" value="300000">
+
+    <label>
+      目標カバー率
+      <span class="value" id="targetValue">95%</span>
+    </label>
+    <input id="target" type="range" min="50" max="100" step="1" value="95">
+
+    <label>
+      AP送信電力
+      <span class="value" id="powerValue">20 dBm</span>
+    </label>
+    <input id="power" type="range" min="10" max="30" step="1" value="20">
+
+    <label>
+      壁による減衰
+      <span class="value" id="wallLossValue">5 dB</span>
+    </label>
+    <input id="wallLoss" type="range" min="0" max="20" step="1" value="5">
+
+    <label>
+      階層間の減衰
+      <span class="value" id="floorLossValue">15 dB</span>
+    </label>
+    <input id="floorLoss" type="range" min="0" max="30" step="1" value="15">
+
+    <label>
+      AP参考球体の半径
+      <span class="value" id="rangeValue">4.5 m</span>
+    </label>
+    <input id="range" type="range" min="2" max="10" step="0.5" value="4.5">
+
+    <label>AP機器プロファイル（仮定値）</label>
+    <select id="deviceProfile">
+      <option value="54780,20">標準モデル：54,780円 / 20 dBm</option>
+      <option value="30000,18">低価格モデル：30,000円 / 18 dBm</option>
+      <option value="80000,23">高性能モデル：80,000円 / 23 dBm</option>
+    </select>
+
+    <p class="note">
+      機器価格・送信電力・参考球体半径は検証用の仮定値です。
+      実在製品の仕様・販売価格を保証するものではありません。
+      プロファイル変更時は送信電力スライダーにも反映されます。
+    </p>
+  </div>
+
+  <div class="section">
+    <h2>配置操作</h2>
+
+    <button id="optimizeBtn">優先度を反映して自動配置</button>
+    <button id="demoBtn" class="secondary">デモ配置</button>
+    <button id="recalculateBtn" class="secondary">再計算</button>
+    <button id="clearBtn" class="danger">APをすべて削除</button>
+
+    <p class="note">
+      自動配置は全60室を評価対象とし、優先度に応じた重み付けを行います。
+      高優先は重み3、中優先は重み2、通常は重み1です。
+      自動配置は貪欲法によるヒューリスティックであり、大域的な最適解を保証しません。
+    </p>
+
+    <div id="status">準備完了</div>
+  </div>
+
+  <div class="section">
+    <h2>検証結果</h2>
+
+    <div class="stat">
+      <span>設置AP数</span>
+      <strong id="apCount">0台</strong>
+    </div>
+
+    <div class="stat">
+      <span>機器費用</span>
+      <strong id="totalCost">0円</strong>
+    </div>
+
+    <div class="stat">
+      <span>全体カバー率</span>
+      <strong id="coverage">0%</strong>
+    </div>
+
+    <div class="stat">
+      <span>優先エリアカバー率</span>
+      <strong id="priorityCoverage">0%</strong>
+    </div>
+
+    <div class="stat">
+      <span>目標達成状況</span>
+      <strong id="goalStatus">未達成</strong>
+    </div>
+
+    <div class="legend">
+      <span><i class="dot" style="background:#22c55e"></i>良好</span>
+      <span><i class="dot" style="background:#eab308"></i>中程度</span>
+      <span><i class="dot" style="background:#f97316"></i>弱い</span>
+      <span><i class="dot" style="background:#ef4444"></i>圏外</span>
+      <span><i class="dot" style="background:#38bdf8"></i>AP</span>
+    </div>
+
+    <p class="note">
+      カバー率はRSSI -75 dBm以上を利用可能と判定した部屋の割合です。
+      良好判定は-67 dBm以上です。
+      優先エリアカバー率は、通常以外に設定された部屋を対象に計算します。
+    </p>
+  </div>
+
+  <div class="section">
+    <h2>モデル上の注意</h2>
+    <p class="note">
+      このシミュレーターは、部屋単位の距離・壁・階層間減衰を用いた
+      簡易モデルです。実際の電波伝搬を再現するものではありません。
+      壁材、反射、回折、干渉、アンテナ指向性、人体・家具による影響、
+      チャネル設計などは未実装です。
+    </p>
+    <p class="note">
+      壁の通過数は部屋の行・列の差から推定しています。
+      実際の壁面との交差判定ではありません。
+    </p>
+    <p class="note">
+      APの半透明球体は視覚的な参考距離です。
+      球体の内外とRSSIの判定は連動していません。
+      電波状態は部屋ごとの色分けを参照してください。
+    </p>
+    <p class="note">
+      自動配置は優先度付きの貪欲法です。
+      現場測定によるモデルの校正が必要です。
+    </p>
+  </div>
+
+</aside>
+
+<section id="viewer">
+  <div id="canvas-container"></div>
+  <div id="viewLabels"></div>
+  <div id="hint">
+    ドラッグ：視点回転　スクロール：拡大・縮小　AP配置は左の2Dリモコンで操作
+  </div>
+</section>
+
+</main>
+
+<script type="module">
+
+import * as THREE from "three";
+
+/* =========================
+   基本設定
+========================= */
+
+const FLOORS = 5;
+const ROWS = 3;
+const COLS = 4;
+
+const ROOM_WIDTH = 3;
+const ROOM_DEPTH = 3;
+const FLOOR_HEIGHT = 3;
+
+const WALL_HEIGHT = 2.65;
+const WALL_THICKNESS = 0.10;
+
+const ROOM_COUNT = FLOORS * ROWS * COLS;
+
+const ROOM_HALF_WIDTH = COLS * ROOM_WIDTH / 2;
+const ROOM_HALF_DEPTH = ROWS * ROOM_DEPTH / 2;
+
+const GOOD_THRESHOLD = -67;
+const USABLE_THRESHOLD = -75;
+
+const PRIORITY_WEIGHTS = [1, 2, 3];
+const PRIORITY_NAMES = ["通常", "中優先", "高優先"];
+
+let apPrice = 54780;
+let apRange = 4.5;
+
+let aps = [];
+let rooms = [];
+
+let wallMeshes = [];
+let roomMeshes = [];
+let apMeshes = [];
+let rangeMeshes = [];
+let floorSlabMeshes = [];
+let priorityMeshes = [];
+
+let currentCoverage = [];
+
+const container = document.getElementById("canvas-container");
+const viewLabels = document.getElementById("viewLabels");
+
+/* =========================
+   Three.js
+========================= */
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x101827);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: "high-performance"
+});
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setSize(container.clientWidth, container.clientHeight);
+renderer.shadowMap.enabled = false;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+container.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffffff, 1.15));
+
+const directionalLight = new THREE.DirectionalLight(0xffffff, 1.0);
+directionalLight.position.set(12, 25, 15);
+scene.add(directionalLight);
+
+const buildingGroup = new THREE.Group();
+const roomGroup = new THREE.Group();
+const rangeGroup = new THREE.Group();
+const apGroup = new THREE.Group();
+const priorityGroup = new THREE.Group();
+
+scene.add(buildingGroup);
+scene.add(roomGroup);
+scene.add(rangeGroup);
+scene.add(apGroup);
+scene.add(priorityGroup);
+
+/* =========================
+   カメラ・表示管理
+========================= */
+
+const cameraStates = {};
+
+function makeCameraState(target, radius, theta, phi) {
+  return {
+    target: target.clone(),
+    radius,
+    theta,
+    phi,
+    camera: new THREE.PerspectiveCamera(48, 1, 0.1, 500)
+  };
+}
+
+cameraStates.single = makeCameraState(
+  new THREE.Vector3(0, 1.2, 0),
+  15,
+  Math.PI / 4,
+  1.0
+);
+
+cameraStates.overview = makeCameraState(
+  new THREE.Vector3(0, 7, 0),
+  29,
+  Math.PI / 4,
+  1.0
+);
+
+for (let floor = 1; floor <= 4; floor++) {
+  cameraStates["floor" + floor] = makeCameraState(
+    new THREE.Vector3(0, (floor - 1) * FLOOR_HEIGHT + 1.2, 0),
+    15,
+    Math.PI / 4,
+    1.0
+  );
+}
+
+let activeViewRects = [];
+let activePointer = null;
+let rendererWidth = 0;
+let rendererHeight = 0;
+
+function getViewMode() {
+  return document.getElementById("viewMode").value;
+}
+
+function getSelectedFloor() {
+  return Number(document.getElementById("floorFilter").value);
+}
+
+function updateCameraPosition(state) {
+
+  const sinPhi = Math.sin(state.phi);
+
+  state.camera.position.set(
+    state.target.x + state.radius * sinPhi * Math.sin(state.theta),
+    state.target.y + state.radius * Math.cos(state.phi),
+    state.target.z + state.radius * sinPhi * Math.cos(state.theta)
+  );
+
+  state.camera.lookAt(state.target);
+}
+
+function getViewRects(width, height) {
+
+  const mode = getViewMode();
+
+  if (mode === "quad") {
+    const halfW = Math.floor(width / 2);
+    const halfH = Math.floor(height / 2);
+
+    return [
+      { x: 0, y: halfH, w: halfW, h: height - halfH, key: "floor1", floor: 1 },
+      { x: halfW, y: halfH, w: width - halfW, h: height - halfH, key: "floor2", floor: 2 },
+      { x: 0, y: 0, w: halfW, h: halfH, key: "floor3", floor: 3 },
+      { x: halfW, y: 0, w: width - halfW, h: halfH, key: "floor4", floor: 4 }
+    ];
+  }
+
+  if (mode === "overview") {
+    return [
+      { x: 0, y: 0, w: width, h: height, key: "overview", floor: "all" }
+    ];
+  }
+
+  const floor = getSelectedFloor();
+
+  return [
+    { x: 0, y: 0, w: width, h: height, key: "single", floor }
+  ];
+}
+
+function updateViewLabels(rects, width, height) {
+
+  viewLabels.innerHTML = "";
+
+  if (getViewMode() !== "quad") return;
+
+  for (const rect of rects) {
+
+    const label = document.createElement("div");
+    label.className = "view-label";
+    label.textContent = rect.floor + "階";
+
+    label.style.left = (rect.x + 8) + "px";
+    label.style.top = (height - rect.y - rect.h + 8) + "px";
+
+    viewLabels.appendChild(label);
+  }
+}
+
+function setVisibilityForFloor(floor) {
+
+  const showAll = floor === "all";
+
+  for (const mesh of roomMeshes) {
+    mesh.visible = showAll || mesh.userData.floor === floor;
+  }
+
+  for (const mesh of wallMeshes) {
+    mesh.visible =
+      (showAll || mesh.userData.floor === floor) &&
+      document.getElementById("wallMode").value !== "hidden";
+  }
+
+  for (const mesh of floorSlabMeshes) {
+    mesh.visible = showAll || mesh.userData.floor === floor;
+  }
+
+  for (const mesh of apMeshes) {
+    mesh.visible = showAll || mesh.userData.floor === floor;
+  }
+
+  for (const mesh of rangeMeshes) {
+    mesh.visible = showAll || mesh.userData.floor === floor;
+  }
+
+  for (const mesh of priorityMeshes) {
+    mesh.visible = showAll || mesh.userData.floor === floor;
+  }
+}
+
+function renderViews() {
+
+  const width = container.clientWidth;
+  const height = container.clientHeight;
+
+  if (!width || !height) return;
+
+  if (width !== rendererWidth || height !== rendererHeight) {
+    renderer.setSize(width, height, false);
+    rendererWidth = width;
+    rendererHeight = height;
+  }
+
+  const rects = getViewRects(width, height);
+  activeViewRects = rects;
+
+  updateViewLabels(rects, width, height);
+
+  renderer.setScissorTest(true);
+  renderer.setClearColor(0x101827, 1);
+
+  for (const rect of rects) {
+
+    setVisibilityForFloor(rect.floor);
+
+    const state = cameraStates[rect.key];
+
+    state.camera.aspect = rect.w / rect.h;
+    state.camera.updateProjectionMatrix();
+
+    updateCameraPosition(state);
+
+    renderer.setViewport(rect.x, rect.y, rect.w, rect.h);
+    renderer.setScissor(rect.x, rect.y, rect.w, rect.h);
+
+    renderer.clear(true, true, true);
+    renderer.render(scene, state.camera);
+  }
+
+  renderer.setScissorTest(false);
+}
+
+/* =========================
+   部屋データ
+========================= */
+
+function createRooms() {
+
+  rooms = [];
+
+  for (let floor = 0; floor < FLOORS; floor++) {
+    for (let row = 0; row < ROWS; row++) {
+      for (let col = 0; col < COLS; col++) {
+
+        const x = -ROOM_HALF_WIDTH + ROOM_WIDTH / 2 + col * ROOM_WIDTH;
+        const z = -ROOM_HALF_DEPTH + ROOM_DEPTH / 2 + row * ROOM_DEPTH;
+
+        rooms.push({
+          id: `${floor + 1}-${row}-${col}`,
+          floor: floor + 1,
+          row,
+          col,
+          x,
+          y: floor * FLOOR_HEIGHT,
+          z,
+          priority: 0
+        });
+      }
+    }
+  }
+}
+
+function getRoomById(roomId) {
+  return rooms.find(room => room.id === roomId);
+}
+
+/* =========================
+   建物の床
+========================= */
+
+function createFloorSlabs() {
+
+  const material = new THREE.MeshStandardMaterial({
+    color: 0x64748b,
+    transparent: true,
+    opacity: 0.12,
+    roughness: 0.9,
+    side: THREE.DoubleSide
+  });
+
+  for (let floor = 0; floor < FLOORS; floor++) {
+
+    const geometry = new THREE.BoxGeometry(
+      COLS * ROOM_WIDTH,
+      0.10,
+      ROWS * ROOM_DEPTH
+    );
+
+    const mesh = new THREE.Mesh(geometry, material);
+
+    mesh.position.set(0, floor * FLOOR_HEIGHT, 0);
+    mesh.userData.floor = floor + 1;
+
+    buildingGroup.add(mesh);
+    floorSlabMeshes.push(mesh);
+  }
+}
+
+/* =========================
+   壁の生成
+========================= */
+
+function createWall(x, y, z, width, height, depth, floor) {
+
+  const geometry = new THREE.BoxGeometry(width, height, depth);
+
+  const material = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    transparent: true,
+    opacity: 0.18,
+    roughness: 0.9,
+    metalness: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+
+  const wall = new THREE.Mesh(geometry, material);
+
+  wall.position.set(x, y + height / 2, z);
+
+  wall.userData.floor = floor + 1;
+  wall.userData.isWall = true;
+
+  buildingGroup.add(wall);
+  wallMeshes.push(wall);
+}
+
+function createWalls() {
+
+  wallMeshes = [];
+
+  for (let floor = 0; floor < FLOORS; floor++) {
+
+    const y = floor * FLOOR_HEIGHT;
+
+    for (let col = 0; col <= COLS; col++) {
+
+      const x = -ROOM_HALF_WIDTH + col * ROOM_WIDTH;
+
+      createWall(
+        x, y, 0,
+        WALL_THICKNESS,
+        WALL_HEIGHT,
+        ROWS * ROOM_DEPTH,
+        floor
+      );
+    }
+
+    for (let row = 0; row <= ROWS; row++) {
+
+      const z = -ROOM_HALF_DEPTH + row * ROOM_DEPTH;
+
+      createWall(
+        0, y, z,
+        COLS * ROOM_WIDTH,
+        WALL_HEIGHT,
+        WALL_THICKNESS,
+        floor
+      );
+    }
+  }
+}
+
+/* =========================
+   部屋の床・ヒートマップ
+========================= */
+
+function createRoomMeshes() {
+
+  roomGroup.clear();
+  roomMeshes = [];
+
+  for (const room of rooms) {
+
+    const geometry = new THREE.BoxGeometry(
+      ROOM_WIDTH * 0.94,
+      0.10,
+      ROOM_DEPTH * 0.94
+    );
+
+    const material = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      roughness: 0.85,
+      metalness: 0
+    });
+
+    const mesh = new THREE.Mesh(geometry, material);
+
+    mesh.position.set(room.x, room.y + 0.10, room.z);
+
+    mesh.userData.roomId = room.id;
+    mesh.userData.floor = room.floor;
+
+    roomGroup.add(mesh);
+    roomMeshes.push(mesh);
+  }
+}
+
+/* =========================
+   優先度マーカー
+========================= */
+
+function createPriorityMarkers() {
+
+  priorityGroup.clear();
+  priorityMeshes = [];
+
+  for (const room of rooms) {
+
+    const geometry = new THREE.BoxGeometry(0.32, 0.10, 0.32);
+
+    const material = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      emissive: 0x000000,
+      roughness: 0.6
+    });
+
+    const marker = new THREE.Mesh(geometry, material);
+
+    marker.position.set(
+      room.x - 1.15,
+      room.y + 0.22,
+      room.z - 1.15
+    );
+
+    marker.userData.roomId = room.id;
+    marker.userData.floor = room.floor;
+
+    priorityGroup.add(marker);
+    priorityMeshes.push(marker);
+  }
+
+  updatePriorityMarkers();
+}
+
+function updatePriorityMarkers() {
+
+  const colors = [0x64748b, 0xeab308, 0xef4444];
+
+  for (const marker of priorityMeshes) {
+
+    const room = getRoomById(marker.userData.roomId);
+    if (!room) continue;
+
+    marker.material.color.setHex(colors[room.priority]);
+    marker.visible = room.priority > 0;
+  }
+}
+
+/* =========================
+   壁の表示モード
+========================= */
+
+function updateWallMode() {
+
+  const mode = document.getElementById("wallMode").value;
+
+  for (const wall of wallMeshes) {
+
+    if (mode === "hidden") {
+      wall.visible = false;
+    } else if (mode === "transparent") {
+      wall.visible = true;
+      wall.material.opacity = 0.18;
+      wall.material.transparent = true;
+      wall.material.depthWrite = false;
+    } else {
+      wall.visible = true;
+      wall.material.opacity = 0.85;
+      wall.material.transparent = false;
+      wall.material.depthWrite = true;
+    }
+  }
+}
+
+/* =========================
+   AP・参考球体描画
+========================= */
+
+function clearAPMeshes() {
+
+  for (const mesh of apMeshes) {
+    apGroup.remove(mesh);
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+
+  for (const mesh of rangeMeshes) {
+    rangeGroup.remove(mesh);
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+
+  apMeshes = [];
+  rangeMeshes = [];
+}
+
+function renderAPs() {
+
+  clearAPMeshes();
+
+  for (const ap of aps) {
+
+    const room = getRoomById(ap.roomId);
+    if (!room) continue;
+
+    const center = new THREE.Vector3(
+      room.x,
+      room.y + 1.4,
+      room.z
+    );
+
+    const rangeGeometry = new THREE.SphereGeometry(
+      apRange,
+      20,
+      14
+    );
+
+    const rangeMaterial = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.075,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    const rangeMesh = new THREE.Mesh(
+      rangeGeometry,
+      rangeMaterial
+    );
+
+    rangeMesh.position.copy(center);
+    rangeMesh.userData.floor = room.floor;
+
+    rangeGroup.add(rangeMesh);
+    rangeMeshes.push(rangeMesh);
+
+    const geometry = new THREE.SphereGeometry(0.25, 16, 12);
+
+    const material = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x075985,
+      emissiveIntensity: 1.0,
+      roughness: 0.35
+    });
+
+    const mesh = new THREE.Mesh(geometry, material);
+
+    mesh.position.copy(center);
+    mesh.userData.apId = ap.id;
+    mesh.userData.floor = room.floor;
+
+    apGroup.add(mesh);
+    apMeshes.push(mesh);
+  }
+
+  updateRemoteGrid();
+  renderViews();
+}
+
+/* =========================
+   AP追加・削除
+========================= */
+
+function addAP(roomId) {
+
+  if (aps.some(ap => ap.roomId === roomId)) {
+    setStatus("この部屋には既にAPが設置されています。");
+    return;
+  }
+
+  const budget = Number(document.getElementById("budget").value);
+  const currentCost = aps.length * apPrice;
+
+  if (currentCost + apPrice > budget) {
+    setStatus("予算を超えるため設置できません。");
+    return;
+  }
+
+  aps.push({
+    id: crypto.randomUUID(),
+    roomId
+  });
+
+  renderAPs();
+  calculateCoverage();
+
+  setStatus("APを設置しました。");
+}
+
+function removeAP(roomId) {
+
+  const existing = aps.find(ap => ap.roomId === roomId);
+
+  if (!existing) return;
+
+  aps = aps.filter(ap => ap.roomId !== roomId);
+
+  renderAPs();
+  calculateCoverage();
+
+  setStatus("APを解除しました。");
+}
+
+function toggleAP(roomId) {
+
+  if (aps.some(ap => ap.roomId === roomId)) {
+    removeAP(roomId);
+  } else {
+    addAP(roomId);
+  }
+}
+
+/* =========================
+   優先度設定
+========================= */
+
+function setRoomPriority(roomId, priority) {
+
+  const room = getRoomById(roomId);
+  if (!room) return;
+
+  room.priority = priority;
+
+  updatePriorityMarkers();
+  updateRemoteGrid();
+  calculateCoverage();
+
+  setStatus(
+    `${room.floor}階の部屋の優先度を「${PRIORITY_NAMES[priority]}」に変更しました。`
+  );
+}
+
+function resetPriorities() {
+
+  for (const room of rooms) {
+    room.priority = 0;
+  }
+
+  updatePriorityMarkers();
+  updateRemoteGrid();
+  calculateCoverage();
+
+  setStatus("すべての部屋を通常優先度に戻しました。");
+}
+
+/* =========================
+   2Dリモコン
+========================= */
+
+function updateRemoteGrid() {
+
+  const floor = Number(document.getElementById("remoteFloor").value);
+  const grid = document.getElementById("roomGrid");
+
+  grid.innerHTML = "";
+
+  const floorRooms = rooms.filter(room => room.floor === floor);
+
+  for (const room of floorRooms) {
+
+    const hasAP = aps.some(ap => ap.roomId === room.id);
+
+    const button = document.createElement("button");
+    button.className = "room-cell";
+
+    if (hasAP) button.classList.add("has-ap");
+
+    if (room.priority === 0) {
+      button.classList.add("priority-normal");
+    } else if (room.priority === 1) {
+      button.classList.add("priority-medium");
+    } else {
+      button.classList.add("priority-high");
+    }
+
+    const name = document.createElement("span");
+    name.className = "room-name";
+    name.textContent = `R${room.row + 1}-${room.col + 1}`;
+
+    const apLabel = document.createElement("span");
+    apLabel.className = "room-ap";
+    apLabel.textContent = hasAP ? "● AP" : "—";
+
+    const priorityLabel = document.createElement("span");
+    priorityLabel.className = "room-priority";
+    priorityLabel.textContent = PRIORITY_NAMES[room.priority];
+
+    button.append(name, apLabel, priorityLabel);
+
+    button.addEventListener("click", () => {
+
+      const mode = document.getElementById("editMode").value;
+
+      if (mode === "ap") {
+        toggleAP(room.id);
+      } else {
+        const priority = Number(
+          document.getElementById("priorityLevel").value
+        );
+
+        setRoomPriority(room.id, priority);
+      }
+    });
+
+    grid.appendChild(button);
+  }
+
+  const floorAPs = aps.filter(ap => {
+    const room = getRoomById(ap.roomId);
+    return room && room.floor === floor;
+  }).length;
+
+  const floorPriority = floorRooms.filter(
+    room => room.priority > 0
+  ).length;
+
+  document.getElementById("floorAPCount").textContent =
+    `${floorAPs}台`;
+
+  document.getElementById("floorPriorityCount").textContent =
+    `${floorPriority}室`;
+}
+
+function updateEditMode() {
+
+  const mode = document.getElementById("editMode").value;
+
+  document.getElementById("priorityControls").style.display =
+    mode === "priority" ? "block" : "none";
+}
+
+/* =========================
+   簡易電波モデル
+========================= */
+
+function getSettings() {
+
+  return {
+    power: Number(document.getElementById("power").value),
     wallLoss: Number(document.getElementById("wallLoss").value),
     floorLoss: Number(document.getElementById("floorLoss").value)
   };
 }
 
 function estimateWallCrossings(roomA, roomB) {
-  return Math.abs(roomA.row - roomB.row) + Math.abs(roomA.col - roomB.col);
+
+  const rowDistance = Math.abs(roomA.row - roomB.row);
+  const colDistance = Math.abs(roomA.col - roomB.col);
+
+  return rowDistance + colDistance;
 }
 
 function calculateRSSI(room, apRoom, settings = getSettings()) {
+
   const dx = room.x - apRoom.x;
   const dy = (room.floor - apRoom.floor) * FLOOR_HEIGHT;
   const dz = room.z - apRoom.z;
 
-  const distance = Math.max(1, Math.sqrt(dx * dx + dy * dy + dz * dz));
+  const distance = Math.max(
+    1,
+    Math.sqrt(dx * dx + dy * dy + dz * dz)
+  );
+
   const horizontalWalls = estimateWallCrossings(room, apRoom);
   const floorDifference = Math.abs(room.floor - apRoom.floor);
 
   const pathLoss = 30 + 20 * Math.log10(distance);
+
   const wallAttenuation = horizontalWalls * settings.wallLoss;
   const floorAttenuation = floorDifference * settings.floorLoss;
 
-  return settings.power - pathLoss - wallAttenuation - floorAttenuation;
+  return settings.power
+    - pathLoss
+    - wallAttenuation
+    - floorAttenuation;
 }
 
-function getBestRSSI(room) {
-  if (aps.length === 0) return -Infinity;
-  const settings = getSettings();
+function getBestRSSI(room, apList = aps, settings = getSettings()) {
+
+  if (apList.length === 0) return -Infinity;
+
   let best = -Infinity;
 
-  for (const ap of aps) {
+  for (const ap of apList) {
+
     const apRoom = getRoomById(ap.roomId);
     if (!apRoom) continue;
+
     const rssi = calculateRSSI(room, apRoom, settings);
+
     if (rssi > best) best = rssi;
   }
+
   return best;
 }
 
@@ -42,35 +1385,51 @@ function getBestRSSI(room) {
 ========================= */
 
 function calculateCoverage() {
+
   currentCoverage = [];
 
-  let goodCount = 0;
   let usableCount = 0;
   let priorityTotal = 0;
   let priorityUsable = 0;
 
   for (const room of rooms) {
+
     const rssi = getBestRSSI(room);
+
     const good = rssi >= GOOD_THRESHOLD;
     const usable = rssi >= USABLE_THRESHOLD;
 
-    if (good) goodCount++;
     if (usable) usableCount++;
 
     if (room.priority > 0) {
       priorityTotal++;
-      if (usable) priorityUsable++;
+
+      if (usable) {
+        priorityUsable++;
+      }
     }
 
-    currentCoverage.push({ roomId: room.id, rssi, good, usable });
+    currentCoverage.push({
+      roomId: room.id,
+      rssi,
+      good,
+      usable
+    });
   }
 
   updateRoomColors();
+  updatePriorityMarkers();
 
-  const totalCoverage = rooms.length ? (usableCount / rooms.length) * 100 : 0;
-  const priorityCoverage = priorityTotal ? (priorityUsable / priorityTotal) * 100 : 0;
+  const totalCoverage = rooms.length
+    ? usableCount / rooms.length * 100
+    : 0;
 
-  updateStats(totalCoverage, priorityCoverage, priorityTotal);
+  const priorityCoverage = priorityTotal
+    ? priorityUsable / priorityTotal * 100
+    : 0;
+
+  updateStats(totalCoverage, priorityCoverage);
+
   renderViews();
 }
 
@@ -79,17 +1438,27 @@ function calculateCoverage() {
 ========================= */
 
 function updateRoomColors() {
-  const coverageMap = new Map(currentCoverage.map(item => [item.roomId, item]));
+
+  const coverageMap = new Map(
+    currentCoverage.map(item => [item.roomId, item])
+  );
 
   for (const mesh of roomMeshes) {
+
     const result = coverageMap.get(mesh.userData.roomId);
     if (!result) continue;
 
     let color;
-    if (result.rssi >= GOOD_THRESHOLD) color = 0x22c55e;
-    else if (result.rssi >= USABLE_THRESHOLD) color = 0xeab308;
-    else if (result.rssi >= -85) color = 0xf97316;
-    else color = 0xef4444;
+
+    if (result.rssi >= GOOD_THRESHOLD) {
+      color = 0x22c55e;
+    } else if (result.rssi >= USABLE_THRESHOLD) {
+      color = 0xeab308;
+    } else if (result.rssi >= -85) {
+      color = 0xf97316;
+    } else {
+      color = 0xef4444;
+    }
 
     mesh.material.color.setHex(color);
   }
@@ -99,31 +1468,81 @@ function updateRoomColors() {
    結果表示
 ========================= */
 
-function updateStats(coverage, priorityCoverage, priorityTotal) {
+function updateStats(coverage, priorityCoverage) {
+
   const cost = aps.length * apPrice;
+
   const target = Number(document.getElementById("target").value);
   const budget = Number(document.getElementById("budget").value);
 
-  document.getElementById("apCount").textContent = `${aps.length}台`;
-  document.getElementById("totalCost").textContent = `${cost.toLocaleString()}円`;
-  document.getElementById("coverage").textContent = `${coverage.toFixed(1)}%`;
+  document.getElementById("apCount").textContent =
+    `${aps.length}台`;
+
+  document.getElementById("totalCost").textContent =
+    `${cost.toLocaleString()}円`;
+
+  document.getElementById("coverage").textContent =
+    `${coverage.toFixed(1)}%`;
+
   document.getElementById("priorityCoverage").textContent =
-    priorityTotal > 0 ? `${priorityCoverage.toFixed(1)}%` : "未設定";
+    `${priorityCoverage.toFixed(1)}%`;
 
   const achieved = coverage >= target && cost <= budget;
-  document.getElementById("goalStatus").textContent = achieved ? "達成" : "未達成";
-  document.getElementById("goalStatus").style.color = achieved ? "#22c55e" : "#ef4444";
+
+  document.getElementById("goalStatus").textContent =
+    achieved ? "達成" : "未達成";
+
+  document.getElementById("goalStatus").style.color =
+    achieved ? "#22c55e" : "#ef4444";
 }
 
 /* =========================
-   自動最適配置（優先度重み付き貪欲法）
+   自動最適配置
 ========================= */
 
+function getWeightedDeficit(apList, settings) {
+
+  let total = 0;
+
+  for (const room of rooms) {
+
+    const rssi = getBestRSSI(room, apList, settings);
+
+    const deficit = Number.isFinite(rssi)
+      ? Math.max(0, USABLE_THRESHOLD - rssi)
+      : 100;
+
+    const weight = PRIORITY_WEIGHTS[room.priority];
+
+    total += deficit * weight;
+  }
+
+  return total;
+}
+
+function getCoverageForAPList(apList, settings) {
+
+  let usableCount = 0;
+
+  for (const room of rooms) {
+
+    const rssi = getBestRSSI(room, apList, settings);
+
+    if (rssi >= USABLE_THRESHOLD) {
+      usableCount++;
+    }
+  }
+
+  return usableCount / ROOM_COUNT * 100;
+}
+
 function optimizePlacement() {
+
   aps = [];
 
   const budget = Number(document.getElementById("budget").value);
   const target = Number(document.getElementById("target").value);
+
   const maxAPs = Math.floor(budget / apPrice);
 
   if (maxAPs <= 0) {
@@ -136,59 +1555,56 @@ function optimizePlacement() {
   const settings = getSettings();
 
   for (let i = 0; i < maxAPs; i++) {
+
+    const currentScore = getWeightedDeficit(aps, settings);
+
     let bestRoom = null;
-    let bestScore = -Infinity;
+    let bestGain = -Infinity;
 
     for (const candidate of rooms) {
-      if (aps.some(ap => ap.roomId === candidate.id)) continue;
 
-      const testAPs = [...aps, { id: "test", roomId: candidate.id }];
-      let score = 0;
-
-      for (const room of rooms) {
-        let bestRSSI = -Infinity;
-        for (const ap of testAPs) {
-          const apRoom = getRoomById(ap.roomId);
-          if (!apRoom) continue;
-          const rssi = calculateRSSI(room, apRoom, settings);
-          if (rssi > bestRSSI) bestRSSI = rssi;
-        }
-
-        const weight = PRIORITY_WEIGHTS[room.priority];
-        if (bestRSSI < USABLE_THRESHOLD) {
-          score += (bestRSSI - USABLE_THRESHOLD) * weight;
-        } else {
-          score += 10 * weight;
-        }
+      if (aps.some(ap => ap.roomId === candidate.id)) {
+        continue;
       }
 
-      if (score > bestScore) {
-        bestScore = score;
+      const testAPs = [
+        ...aps,
+        { id: "test", roomId: candidate.id }
+      ];
+
+      const newScore = getWeightedDeficit(testAPs, settings);
+      const gain = currentScore - newScore;
+
+      if (gain > bestGain) {
+        bestGain = gain;
         bestRoom = candidate;
       }
     }
 
-    if (!bestRoom) break;
+    if (!bestRoom || bestGain <= 0) {
+      break;
+    }
 
-    aps.push({ id: crypto.randomUUID(), roomId: bestRoom.id });
+    aps.push({
+      id: crypto.randomUUID(),
+      roomId: bestRoom.id
+    });
 
-    const usableCount = rooms.filter(room => {
-      let best = -Infinity;
-      for (const ap of aps) {
-        const apRoom = getRoomById(ap.roomId);
-        if (!apRoom) continue;
-        best = Math.max(best, calculateRSSI(room, apRoom, settings));
-      }
-      return best >= USABLE_THRESHOLD;
-    }).length;
+    const coverage = getCoverageForAPList(aps, settings);
 
-    const coverage = (usableCount / ROOM_COUNT) * 100;
-    if (coverage >= target) break;
+    if (coverage >= target) {
+      break;
+    }
   }
 
   renderAPs();
   calculateCoverage();
-  setStatus(`優先度を反映して自動配置完了（${aps.length}台 / ${(aps.length * apPrice).toLocaleString()}円）。`);
+
+  const finalCoverage = getCoverageForAPList(aps, settings);
+
+  setStatus(
+    `自動配置完了。${aps.length}台を配置しました。全体カバー率：${finalCoverage.toFixed(1)}%。`
+  );
 }
 
 /* =========================
@@ -196,186 +1612,347 @@ function optimizePlacement() {
 ========================= */
 
 function demoPlacement() {
+
   aps = [];
-  const demoRooms = ["1-0-0", "2-1-2", "3-2-0", "4-0-3", "5-1-1"];
-  const budget = Number(document.getElementById("budget").value);
+
+  const demoRooms = [
+    "1-0-0",
+    "2-1-2",
+    "3-2-0",
+    "4-0-3",
+    "5-1-1"
+  ];
 
   for (const roomId of demoRooms) {
-    if ((aps.length + 1) * apPrice > budget) break;
+
+    if (
+      aps.length * apPrice + apPrice >
+      Number(document.getElementById("budget").value)
+    ) {
+      break;
+    }
+
     const room = getRoomById(roomId);
-    if (room) aps.push({ id: crypto.randomUUID(), roomId });
+
+    if (room) {
+      aps.push({
+        id: crypto.randomUUID(),
+        roomId
+      });
+    }
   }
 
   renderAPs();
   calculateCoverage();
-  setStatus("デモ配置を実行しました。");
+
+  setStatus("デモ配置を読み込みました。");
 }
 
 /* =========================
-   表示モード・カメラ操作
+   表示モード変更
 ========================= */
 
 function updateDisplayMode() {
+
   const mode = getViewMode();
-  document.getElementById("floorFilter").disabled = mode !== "single";
+  const floorSelect = document.getElementById("floorFilter");
+
+  floorSelect.disabled = mode !== "single";
 
   if (mode === "single") {
+
     const floor = getSelectedFloor();
-    cameraStates.single.target.set(0, (floor - 1) * FLOOR_HEIGHT + 1.2, 0);
-    cameraStates.single.radius = 15;
-  } else if (mode === "overview") {
+    const state = cameraStates.single;
+
+    state.target.set(
+      0,
+      (floor - 1) * FLOOR_HEIGHT + 1.2,
+      0
+    );
+
+    state.radius = 15;
+  }
+
+  if (mode === "overview") {
     cameraStates.overview.target.set(0, 7, 0);
-  } else if (mode === "quad") {
+  }
+
+  if (mode === "quad") {
     for (let floor = 1; floor <= 4; floor++) {
-      cameraStates["floor" + floor].target.set(0, (floor - 1) * FLOOR_HEIGHT + 1.2, 0);
-      cameraStates["floor" + floor].radius = 15;
+      cameraStates["floor" + floor].target.set(
+        0,
+        (floor - 1) * FLOOR_HEIGHT + 1.2,
+        0
+      );
     }
   }
 
   renderViews();
 }
 
-function getHitViewRect(clientX, clientY) {
-  const rect = container.getBoundingClientRect();
-  const x = clientX - rect.left;
-  const y = rect.height - (clientY - rect.top);
+/* =========================
+   ポインター操作
+========================= */
 
-  for (const view of activeViewRects) {
-    if (x >= view.x && x <= view.x + view.w && y >= view.y && y <= view.y + view.h) {
-      return view;
+function getPointerView(clientX, clientY) {
+
+  const bounds = container.getBoundingClientRect();
+
+  const x = clientX - bounds.left;
+  const y = clientY - bounds.top;
+
+  for (const rect of activeViewRects) {
+
+    const top = bounds.height - rect.y - rect.h;
+
+    if (
+      x >= rect.x &&
+      x <= rect.x + rect.w &&
+      y >= top &&
+      y <= top + rect.h
+    ) {
+      return {
+        rect,
+        state: cameraStates[rect.key]
+      };
     }
   }
+
   return null;
 }
 
-container.addEventListener("pointerdown", e => {
-  const view = getHitViewRect(e.clientX, e.clientY);
+container.addEventListener("pointerdown", event => {
+
+  const view = getPointerView(event.clientX, event.clientY);
   if (!view) return;
-  activePointer = { id: e.pointerId, viewKey: view.key, lastX: e.clientX, lastY: e.clientY };
-  container.setPointerCapture(e.pointerId);
+
+  activePointer = {
+    pointerId: event.pointerId,
+    view,
+    lastX: event.clientX,
+    lastY: event.clientY
+  };
+
+  container.setPointerCapture(event.pointerId);
 });
 
-container.addEventListener("pointermove", e => {
-  if (!activePointer || e.pointerId !== activePointer.id) return;
-  const dx = e.clientX - activePointer.lastX;
-  const dy = e.clientY - activePointer.lastY;
+container.addEventListener("pointermove", event => {
 
-  const state = cameraStates[activePointer.viewKey];
-  if (state) {
-    state.theta -= dx * 0.008;
-    state.phi = Math.max(0.15, Math.min(Math.PI / 2 - 0.05, state.phi - dy * 0.008));
-    renderViews();
+  if (!activePointer || activePointer.pointerId !== event.pointerId) {
+    return;
   }
 
-  activePointer.lastX = e.clientX;
-  activePointer.lastY = e.clientY;
+  const dx = event.clientX - activePointer.lastX;
+  const dy = event.clientY - activePointer.lastY;
+
+  activePointer.lastX = event.clientX;
+  activePointer.lastY = event.clientY;
+
+  const state = activePointer.view.state;
+
+  state.theta -= dx * 0.008;
+  state.phi -= dy * 0.008;
+
+  state.phi = Math.max(
+    0.15,
+    Math.min(Math.PI - 0.15, state.phi)
+  );
+
+  renderViews();
 });
 
-container.addEventListener("pointerup", e => {
-  if (activePointer && e.pointerId === activePointer.id) activePointer = null;
-});
+container.addEventListener("pointerup", event => {
 
-container.addEventListener("wheel", e => {
-  e.preventDefault();
-  const view = getHitViewRect(e.clientX, e.clientY);
-  if (!view) return;
-  const state = cameraStates[view.key];
-  if (state) {
-    state.radius = Math.max(6, Math.min(55, state.radius + e.deltaY * 0.015));
-    renderViews();
+  if (!activePointer || activePointer.pointerId !== event.pointerId) {
+    return;
   }
+
+  activePointer = null;
+});
+
+container.addEventListener("pointercancel", () => {
+  activePointer = null;
+});
+
+container.addEventListener("wheel", event => {
+
+  event.preventDefault();
+
+  const view = getPointerView(event.clientX, event.clientY);
+  if (!view) return;
+
+  const state = view.state;
+
+  state.radius *= event.deltaY > 0 ? 1.08 : 0.92;
+  state.radius = Math.max(5, Math.min(65, state.radius));
+
+  renderViews();
+
 }, { passive: false });
 
 /* =========================
-   UIラベル・イベント登録
+   UIイベント
 ========================= */
 
 function setStatus(message) {
   document.getElementById("status").textContent = message;
 }
 
-function updateLabels() {
-  document.getElementById("budgetValue").textContent = Number(document.getElementById("budget").value).toLocaleString() + "円";
-  document.getElementById("targetValue").textContent = document.getElementById("target").value + "%";
-  document.getElementById("powerValue").textContent = document.getElementById("power").value + " dBm";
-  document.getElementById("wallLossValue").textContent = document.getElementById("wallLoss").value + " dB";
-  document.getElementById("floorLossValue").textContent = document.getElementById("floorLoss").value + " dB";
-  document.getElementById("rangeValue").textContent = Number(document.getElementById("range").value).toFixed(1) + " m";
+document.getElementById("optimizeBtn").addEventListener(
+  "click",
+  optimizePlacement
+);
+
+document.getElementById("demoBtn").addEventListener(
+  "click",
+  demoPlacement
+);
+
+document.getElementById("recalculateBtn").addEventListener(
+  "click",
+  () => {
+    calculateCoverage();
+    updateRemoteGrid();
+    setStatus("再計算しました。");
+  }
+);
+
+document.getElementById("clearBtn").addEventListener(
+  "click",
+  () => {
+    aps = [];
+    renderAPs();
+    calculateCoverage();
+    setStatus("すべてのAPを削除しました。");
+  }
+);
+
+document.getElementById("resetPriorityBtn").addEventListener(
+  "click",
+  resetPriorities
+);
+
+document.getElementById("viewMode").addEventListener(
+  "change",
+  updateDisplayMode
+);
+
+document.getElementById("floorFilter").addEventListener(
+  "change",
+  updateDisplayMode
+);
+
+document.getElementById("wallMode").addEventListener(
+  "change",
+  () => {
+    updateWallMode();
+    renderViews();
+  }
+);
+
+document.getElementById("remoteFloor").addEventListener(
+  "change",
+  updateRemoteGrid
+);
+
+document.getElementById("editMode").addEventListener(
+  "change",
+  updateEditMode
+);
+
+document.getElementById("deviceProfile").addEventListener(
+  "change",
+  event => {
+
+    const values = event.target.value.split(",");
+
+    apPrice = Number(values[0]);
+
+    const profilePower = Number(values[1]);
+
+    document.getElementById("power").value = profilePower;
+    document.getElementById("powerValue").textContent =
+      `${profilePower} dBm`;
+
+    calculateCoverage();
+
+    setStatus(
+      `機器プロファイルを変更しました。単価：${apPrice.toLocaleString()}円`
+    );
+  }
+);
+
+function bindSlider(id, outputId, suffix, callback) {
+
+  const slider = document.getElementById(id);
+  const output = document.getElementById(outputId);
+
+  slider.addEventListener("input", () => {
+
+    const value = Number(slider.value);
+
+    output.textContent =
+      id === "budget"
+        ? `${value.toLocaleString()}円`
+        : `${value}${suffix}`;
+
+    if (callback) callback(value);
+  });
+
+  slider.addEventListener("change", () => {
+    calculateCoverage();
+  });
 }
 
-document.getElementById("viewMode").addEventListener("change", updateDisplayMode);
-document.getElementById("floorFilter").addEventListener("change", () => {
-  document.getElementById("remoteFloor").value = document.getElementById("floorFilter").value;
-  updateRemoteGrid();
-  updateDisplayMode();
+bindSlider("budget", "budgetValue", "円");
+bindSlider("target", "targetValue", "%");
+bindSlider("power", "powerValue", " dBm");
+bindSlider("wallLoss", "wallLossValue", " dB");
+bindSlider("floorLoss", "floorLossValue", " dB");
+
+bindSlider("range", "rangeValue", " m", value => {
+  apRange = value;
+  renderAPs();
 });
-document.getElementById("remoteFloor").addEventListener("change", () => {
-  updateRemoteGrid();
-  if (getViewMode() === "single") {
-    document.getElementById("floorFilter").value = document.getElementById("remoteFloor").value;
-    updateDisplayMode();
-  }
-});
-document.getElementById("editMode").addEventListener("change", updateEditMode);
-document.getElementById("resetPriorityBtn").addEventListener("click", resetPriorities);
-document.getElementById("wallMode").addEventListener("change", () => {
+
+/* =========================
+   初期化
+========================= */
+
+function initialize() {
+
+  createRooms();
+
+  createFloorSlabs();
+  createWalls();
+  createRoomMeshes();
+  createPriorityMarkers();
+
   updateWallMode();
+  updateDisplayMode();
+  updateEditMode();
+
+  updateRemoteGrid();
+  calculateCoverage();
+
+  renderViews();
+
+  setStatus("3Dモデルと2D操作リモコンを読み込みました。");
+}
+
+initialize();
+
+/* =========================
+   リサイズ
+========================= */
+
+window.addEventListener("resize", () => {
+  rendererWidth = 0;
+  rendererHeight = 0;
   renderViews();
 });
 
-document.getElementById("deviceProfile").addEventListener("change", e => {
-  const [priceStr, powerStr] = e.target.value.split(",");
-  apPrice = Number(priceStr);
-  document.getElementById("power").value = powerStr;
-  updateLabels();
-  calculateCoverage();
-  setStatus(`機器プロファイルを変更（${apPrice.toLocaleString()}円 / ${powerStr} dBm）`);
-});
-
-document.getElementById("range").addEventListener("input", e => {
-  apRange = Number(e.target.value);
-  updateLabels();
-  renderAPs();
-});
-
-["budget", "target", "power", "wallLoss", "floorLoss"].forEach(id => {
-  document.getElementById(id).addEventListener("input", () => {
-    updateLabels();
-    calculateCoverage();
-  });
-});
-
-document.getElementById("optimizeBtn").addEventListener("click", optimizePlacement);
-document.getElementById("demoBtn").addEventListener("click", demoPlacement);
-document.getElementById("recalculateBtn").addEventListener("click", () => {
-  calculateCoverage();
-  setStatus("現在の配置を再計算しました。");
-});
-document.getElementById("clearBtn").addEventListener("click", () => {
-  aps = [];
-  renderAPs();
-  calculateCoverage();
-  setStatus("すべてのAPを削除しました。");
-});
-
-window.addEventListener("resize", renderViews);
-
-/* =========================
-   初期化実行
-========================= */
-
-createRooms();
-createFloorSlabs();
-createWalls();
-createRoomMeshes();
-createPriorityMarkers();
-updateWallMode();
-updateEditMode();
-updateRemoteGrid();
-updateLabels();
-calculateCoverage();
-updateDisplayMode();
-
 </script>
+
 </body>
 </html>
