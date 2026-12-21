@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -288,7 +287,7 @@ button.active {
         <div class="stat-value">600㎡</div>
       </div>
       <div class="stat">
-         <div class="stat-name">建物全体</div>
+        <div class="stat-name">建物全体</div>
         <div class="stat-value">3,000㎡</div>
       </div>
       <div class="stat">
@@ -499,7 +498,8 @@ button.active {
       ・カバー率は評価ゾーン単位の割合であり、床面積や利用者数による重み付けではない。<br>
       ・3D表示は各評価ゾーンのRSSIを色分けしたもので、連続的な電波伝搬形状を表すものではない。<br>
       ・AP機種の価格・送信出力は検証用の仮定値であり、実在製品の性能保証ではない。<br>
-      ・最適配置は重み付き不足量を使った貪欲法であり、大域最適解を保証しない。
+      ・最適配置は重み付き不足量を使った貪欲法であり、大域最適解を保証しない。<br>
+      ・3D外壁は建物の外観を示す表示要素であり、RSSIの壁面減衰は計算しない。
     </p>
   </div>
 
@@ -547,6 +547,7 @@ let renderer;
 let scene;
 let camera;
 let buildingGroup;
+let wallGroup;
 let floorGroup;
 let gridGroup;
 let apGroup;
@@ -642,27 +643,6 @@ function calculateRSSI(apId, targetId, settings) {
     - floorDifference * settings.floorLoss;
 }
 
-function getBestRSSI(targetId, settings) {
-  if (apRooms.length === 0) return -120;
-
-  let best = -120;
-
-  for (const ap of apRooms) {
-    best = Math.max(
-      best,
-      calculateRSSI(ap, targetId, settings)
-    );
-  }
-
-  return best;
-}
-
-function rssiColor(rssi) {
-  if (rssi >= GOOD_RSSI) return "#22c55e";
-  if (rssi >= USABLE_RSSI) return "#eab308";
-  return "#ef4444";
-}
-
 /* =========================
    Three.js初期化
 ========================= */
@@ -701,19 +681,23 @@ function initThree() {
   scene.add(light);
 
   buildingGroup = new THREE.Group();
+  wallGroup = new THREE.Group();
   floorGroup = new THREE.Group();
   gridGroup = new THREE.Group();
   apGroup = new THREE.Group();
   signalGroup = new THREE.Group();
 
   scene.add(buildingGroup);
+
   buildingGroup.add(floorGroup);
   buildingGroup.add(gridGroup);
+  buildingGroup.add(wallGroup);
 
   scene.add(signalGroup);
   scene.add(apGroup);
 
   createBuilding();
+  createWalls();
   createGroundGrid();
 
   setupPointerControls();
@@ -836,6 +820,209 @@ function createBuilding() {
     new THREE.LineSegments(perimeterGeometry, frameMaterial)
   );
 }
+  /* =========================
+   外壁表示
+========================= */
+
+function createWalls() {
+  clearGroup(wallGroup);
+
+  const height = FLOORS * FLOOR_HEIGHT;
+  const centerY = height / 2;
+
+  const wallMaterial = new THREE.MeshBasicMaterial({
+    color: 0x7c9bbd,
+    transparent: true,
+    opacity: 0.10,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+
+  const edgeMaterial = new THREE.LineBasicMaterial({
+    color: 0x8daecc,
+    transparent: true,
+    opacity: 0.42
+  });
+
+  // 正面・背面の壁
+  const frontBackGeometry = new THREE.PlaneGeometry(
+    BUILDING_WIDTH,
+    height
+  );
+
+  const frontWall = new THREE.Mesh(
+    frontBackGeometry,
+    wallMaterial.clone()
+  );
+
+  frontWall.name = "frontWall";
+  frontWall.position.set(
+    0,
+    centerY,
+    HALF_DEPTH + 0.04
+  );
+
+  wallGroup.add(frontWall);
+
+  const backWall = new THREE.Mesh(
+    frontBackGeometry,
+    wallMaterial.clone()
+  );
+
+  backWall.name = "backWall";
+  backWall.position.set(
+    0,
+    centerY,
+    -HALF_DEPTH - 0.04
+  );
+
+  backWall.rotation.y = Math.PI;
+  wallGroup.add(backWall);
+
+  // 左右の壁
+  const sideGeometry = new THREE.PlaneGeometry(
+    BUILDING_DEPTH,
+    height
+  );
+
+  const rightWall = new THREE.Mesh(
+    sideGeometry,
+    wallMaterial.clone()
+  );
+
+  rightWall.name = "rightWall";
+  rightWall.position.set(
+    HALF_WIDTH + 0.04,
+    centerY,
+    0
+  );
+
+  rightWall.rotation.y = Math.PI / 2;
+  wallGroup.add(rightWall);
+
+  const leftWall = new THREE.Mesh(
+    sideGeometry,
+    wallMaterial.clone()
+  );
+
+  leftWall.name = "leftWall";
+  leftWall.position.set(
+    -HALF_WIDTH - 0.04,
+    centerY,
+    0
+  );
+
+  leftWall.rotation.y = -Math.PI / 2;
+  wallGroup.add(leftWall);
+
+  // 外壁の縁取り
+  const corners = [
+    [-HALF_WIDTH, -HALF_DEPTH],
+    [HALF_WIDTH, -HALF_DEPTH],
+    [HALF_WIDTH, HALF_DEPTH],
+    [-HALF_WIDTH, HALF_DEPTH]
+  ];
+
+  const edgePoints = [];
+
+  for (const [x, z] of corners) {
+    edgePoints.push(
+      new THREE.Vector3(x, 0, z),
+      new THREE.Vector3(x, height, z)
+    );
+  }
+
+  for (const y of [0, height]) {
+    for (let i = 0; i < 4; i++) {
+      const a = corners[i];
+      const b = corners[(i + 1) % 4];
+
+      edgePoints.push(
+        new THREE.Vector3(a[0], y, a[1]),
+        new THREE.Vector3(b[0], y, b[1])
+      );
+    }
+  }
+
+  const edgeGeometry = new THREE.BufferGeometry()
+    .setFromPoints(edgePoints);
+
+  const edges = new THREE.LineSegments(
+    edgeGeometry,
+    edgeMaterial
+  );
+
+  edges.name = "wallEdges";
+  wallGroup.add(edges);
+
+  // 各階の高さを外壁上に表示する水平ライン
+  const floorLinePoints = [];
+
+  for (let floor = 1; floor < FLOORS; floor++) {
+    const y = floor * FLOOR_HEIGHT;
+
+    floorLinePoints.push(
+      new THREE.Vector3(-HALF_WIDTH, y, HALF_DEPTH),
+      new THREE.Vector3(HALF_WIDTH, y, HALF_DEPTH),
+
+      new THREE.Vector3(-HALF_WIDTH, y, -HALF_DEPTH),
+      new THREE.Vector3(HALF_WIDTH, y, -HALF_DEPTH),
+
+      new THREE.Vector3(-HALF_WIDTH, y, -HALF_DEPTH),
+      new THREE.Vector3(-HALF_WIDTH, y, HALF_DEPTH),
+
+      new THREE.Vector3(HALF_WIDTH, y, -HALF_DEPTH),
+      new THREE.Vector3(HALF_WIDTH, y, HALF_DEPTH)
+    );
+  }
+
+  const floorLineGeometry = new THREE.BufferGeometry()
+    .setFromPoints(floorLinePoints);
+
+  const floorLines = new THREE.LineSegments(
+    floorLineGeometry,
+    edgeMaterial.clone()
+  );
+
+  floorLines.name = "wallFloorLines";
+  wallGroup.add(floorLines);
+
+  updateWallVisibility();
+}
+
+function updateWallVisibility() {
+  if (!wallGroup || !camera) return;
+
+  const x = camera.position.x - cameraState.target.x;
+  const z = camera.position.z - cameraState.target.z;
+
+  // カメラに最も近い外壁を1面だけ非表示にする
+  if (Math.abs(x) > Math.abs(z)) {
+    wallGroup.children.forEach(child => {
+      if (child.name === "rightWall") {
+        child.visible = x <= 0;
+      } else if (child.name === "leftWall") {
+        child.visible = x >= 0;
+      } else {
+        child.visible = true;
+      }
+    });
+  } else {
+    wallGroup.children.forEach(child => {
+      if (child.name === "frontWall") {
+        child.visible = z <= 0;
+      } else if (child.name === "backWall") {
+        child.visible = z >= 0;
+      } else {
+        child.visible = true;
+      }
+    });
+  }
+}
+
+/* =========================
+   地面グリッド
+========================= */
 
 function createGroundGrid() {
   const grid = new THREE.GridHelper(
@@ -864,7 +1051,6 @@ function getZoneVisual(rssi) {
     color = new THREE.Color(0xef4444);
   }
 
-  // RSSIが弱いほど表示を薄くする
   const opacity = THREE.MathUtils.clamp(
     0.12 + (rssi + 120) / 70,
     0.10,
@@ -877,12 +1063,6 @@ function getZoneVisual(rssi) {
 function createSignalObjects() {
   clearGroup(signalGroup);
 
-  const zoneGeometry = new THREE.BoxGeometry(
-    ZONE_WIDTH - 0.16,
-    0.10,
-    ZONE_DEPTH - 0.16
-  );
-
   for (const id of ROOM_IDS) {
     const { floor, row, col } = parseRoom(id);
     const pos = roomPosition(floor, row, col);
@@ -890,16 +1070,18 @@ function createSignalObjects() {
     const rssi = roomResults[id] ?? -120;
     const visual = getZoneVisual(rssi);
 
-    const material = new THREE.MeshBasicMaterial({
-      color: visual.color,
-      transparent: true,
-      opacity: visual.opacity,
-      depthWrite: false
-    });
-
     const tile = new THREE.Mesh(
-      zoneGeometry,
-      material
+      new THREE.BoxGeometry(
+        ZONE_WIDTH - 0.16,
+        0.10,
+        ZONE_DEPTH - 0.16
+      ),
+      new THREE.MeshBasicMaterial({
+        color: visual.color,
+        transparent: true,
+        opacity: visual.opacity,
+        depthWrite: false
+      })
     );
 
     tile.position.set(
@@ -911,7 +1093,6 @@ function createSignalObjects() {
     tile.renderOrder = 2;
     signalGroup.add(tile);
 
-    // 優先エリアは輪郭を追加
     const priority = priorities[id] || 1;
 
     if (priority > 1) {
@@ -1027,6 +1208,8 @@ function updateCamera() {
   );
 
   camera.lookAt(cameraState.target);
+
+  updateWallVisibility();
 }
 
 function renderThree() {
@@ -1096,6 +1279,31 @@ function setupPointerControls() {
 
     renderThree();
   }, { passive: false });
+}
+
+/* =========================
+   RSSI計算
+========================= */
+
+function getBestRSSI(targetId, settings) {
+  if (apRooms.length === 0) return -120;
+
+  let best = -120;
+
+  for (const ap of apRooms) {
+    best = Math.max(
+      best,
+      calculateRSSI(ap, targetId, settings)
+    );
+  }
+
+  return best;
+}
+
+function rssiColor(rssi) {
+  if (rssi >= GOOD_RSSI) return "#22c55e";
+  if (rssi >= USABLE_RSSI) return "#eab308";
+  return "#ef4444";
 }
 
 /* =========================
@@ -1385,8 +1593,7 @@ function setDisplayMode(mode) {
     requestAnimationFrame(renderFloorComparison);
   }
 }
-
-/* =========================
+  /* =========================
    カバレッジ計算
 ========================= */
 
@@ -1426,7 +1633,6 @@ function calculateCoverage() {
 
   updateStats(coverage, priorityCoverage);
 
-  // RSSI計算結果を3Dゾーンに反映
   createSignalObjects();
 
   renderThree();
@@ -1639,7 +1845,6 @@ function optimizePlacement() {
   button.disabled = true;
   status.textContent = "最適配置を計算しています……";
 
-  // AP候補と評価ゾーン間のRSSIを事前計算
   const matrix = ROOM_IDS.map(apId =>
     ROOM_IDS.map(targetId =>
       calculateRSSI(apId, targetId, settings)
