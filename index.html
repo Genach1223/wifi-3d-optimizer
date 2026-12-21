@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -430,7 +431,7 @@ button.danger { background: #991b1b; }
     <input id="floorLoss" type="range" min="0" max="30" step="1" value="15">
 
     <label>
-      AP参考球体の半径
+      AP参考範囲の半径
       <span class="value" id="rangeValue">4.5 m</span>
     </label>
     <input id="range" type="range" min="2" max="10" step="0.5" value="4.5">
@@ -443,9 +444,10 @@ button.danger { background: #991b1b; }
     </select>
 
     <p class="note">
-      機器価格・送信電力・参考球体半径は検証用の仮定値です。
+      機器価格・送信電力・AP参考範囲の半径は検証用の仮定値です。
       実在製品の仕様・販売価格を保証するものではありません。
       プロファイル変更時は送信電力スライダーにも反映されます。
+      AP参考範囲は単独・4分割表示では床面の円、建物全体表示では球体で表現します。
     </p>
   </div>
 
@@ -522,8 +524,10 @@ button.danger { background: #991b1b; }
       実際の壁面との交差判定ではありません。
     </p>
     <p class="note">
-      APの半透明球体は視覚的な参考距離です。
-      球体の内外とRSSIの判定は連動していません。
+      APの参考範囲は、単独フロア・4分割表示では床面の円、
+      建物全体表示では半透明の球体で表現しています。
+      いずれも視覚的な参考距離であり、実際の電波到達範囲や
+      RSSIの判定とは連動していません。
       電波状態は部屋ごとの色分けを参照してください。
     </p>
     <p class="note">
@@ -745,6 +749,7 @@ function updateViewLabels(rects, width, height) {
 function setVisibilityForFloor(floor) {
 
   const showAll = floor === "all";
+  const overview = getViewMode() === "overview";
 
   for (const mesh of roomMeshes) {
     mesh.visible = showAll || mesh.userData.floor === floor;
@@ -765,7 +770,15 @@ function setVisibilityForFloor(floor) {
   }
 
   for (const mesh of rangeMeshes) {
-    mesh.visible = showAll || mesh.userData.floor === floor;
+
+    const correctFloor =
+      showAll || mesh.userData.floor === floor;
+
+    const correctType = overview
+      ? mesh.userData.rangeType === "sphere"
+      : mesh.userData.rangeType === "circle";
+
+    mesh.visible = correctFloor && correctType;
   }
 
   for (const mesh of priorityMeshes) {
@@ -1059,7 +1072,7 @@ function updateWallMode() {
 }
 
 /* =========================
-   AP・参考球体描画
+   AP・参考範囲描画
 ========================= */
 
 function clearAPMeshes() {
@@ -1095,32 +1108,72 @@ function renderAPs() {
       room.z
     );
 
-    const rangeGeometry = new THREE.SphereGeometry(
+    // 建物全体表示用：3D球体
+    const sphereGeometry = new THREE.SphereGeometry(
       apRange,
-      20,
-      14
+      24,
+      16
     );
 
-    const rangeMaterial = new THREE.MeshBasicMaterial({
+    const sphereMaterial = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
-      opacity: 0.075,
+      opacity: 0.065,
       depthWrite: false,
       side: THREE.DoubleSide
     });
 
-    const rangeMesh = new THREE.Mesh(
-      rangeGeometry,
-      rangeMaterial
+    const sphereMesh = new THREE.Mesh(
+      sphereGeometry,
+      sphereMaterial
     );
 
-    rangeMesh.position.copy(center);
-    rangeMesh.userData.floor = room.floor;
+    sphereMesh.position.copy(center);
+    sphereMesh.userData.floor = room.floor;
+    sphereMesh.userData.rangeType = "sphere";
 
-    rangeGroup.add(rangeMesh);
-    rangeMeshes.push(rangeMesh);
+    rangeGroup.add(sphereMesh);
+    rangeMeshes.push(sphereMesh);
 
-    const geometry = new THREE.SphereGeometry(0.25, 16, 12);
+    // 単独・4分割表示用：床面の2D円
+    const circleGeometry = new THREE.CircleGeometry(
+      apRange,
+      48
+    );
+
+    const circleMaterial = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.13,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    const circleMesh = new THREE.Mesh(
+      circleGeometry,
+      circleMaterial
+    );
+
+    circleMesh.rotation.x = -Math.PI / 2;
+
+    circleMesh.position.set(
+      room.x,
+      room.y + 0.19,
+      room.z
+    );
+
+    circleMesh.userData.floor = room.floor;
+    circleMesh.userData.rangeType = "circle";
+
+    rangeGroup.add(circleMesh);
+    rangeMeshes.push(circleMesh);
+
+    // AP本体
+    const geometry = new THREE.SphereGeometry(
+      0.25,
+      16,
+      12
+    );
 
     const material = new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
@@ -1956,3 +2009,4 @@ window.addEventListener("resize", () => {
 
 </body>
 </html>
+
