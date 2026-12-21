@@ -340,8 +340,8 @@ button.danger { background: #991b1b; }
     </select>
 
     <p class="note">
-      部屋の色は簡易電波モデルによる推定状態です。
-      優先度は左側の2D操作パネルから自由に設定できます。
+      単独・4分割表示は真上から見た2Dフロア図です。
+      建物全体表示では、各部屋のRSSI推定値を立方体の大きさで表現します。
     </p>
   </div>
 
@@ -393,7 +393,7 @@ button.danger { background: #991b1b; }
     <p class="note">
       AP配置モードでは部屋をタップして設置・解除します。
       優先度設定モードでは選択した優先度を部屋に適用します。
-      AP配置と優先度設定は独立しており、一方を変更しても他方は消えません。
+      AP配置と優先度設定は独立しています。
     </p>
   </div>
 
@@ -430,12 +430,6 @@ button.danger { background: #991b1b; }
     </label>
     <input id="floorLoss" type="range" min="0" max="30" step="1" value="15">
 
-    <label>
-      AP参考範囲の半径
-      <span class="value" id="rangeValue">4.5 m</span>
-    </label>
-    <input id="range" type="range" min="2" max="10" step="0.5" value="4.5">
-
     <label>AP機器プロファイル（仮定値）</label>
     <select id="deviceProfile">
       <option value="54780,20">標準モデル：54,780円 / 20 dBm</option>
@@ -444,10 +438,9 @@ button.danger { background: #991b1b; }
     </select>
 
     <p class="note">
-      機器価格・送信電力・AP参考範囲の半径は検証用の仮定値です。
+      機器価格・送信電力は検証用の仮定値です。
       実在製品の仕様・販売価格を保証するものではありません。
       プロファイル変更時は送信電力スライダーにも反映されます。
-      AP参考範囲は単独・4分割表示では床面の円、建物全体表示では球体で表現します。
     </p>
   </div>
 
@@ -462,7 +455,7 @@ button.danger { background: #991b1b; }
     <p class="note">
       自動配置は全60室を評価対象とし、優先度に応じた重み付けを行います。
       高優先は重み3、中優先は重み2、通常は重み1です。
-      自動配置は貪欲法によるヒューリスティックであり、大域的な最適解を保証しません。
+      貪欲法によるヒューリスティックであり、大域的な最適解を保証しません。
     </p>
 
     <div id="status">準備完了</div>
@@ -524,11 +517,10 @@ button.danger { background: #991b1b; }
       実際の壁面との交差判定ではありません。
     </p>
     <p class="note">
-      APの参考範囲は、単独フロア・4分割表示では床面の円、
-      建物全体表示では半透明の球体で表現しています。
-      いずれも視覚的な参考距離であり、実際の電波到達範囲や
-      RSSIの判定とは連動していません。
-      電波状態は部屋ごとの色分けを参照してください。
+      建物全体表示の立方体は、各部屋のRSSI推定値を視覚化したものです。
+      立方体の大きさはRSSIに応じて変化します。
+      部屋内部の電波分布を計算したものではありません。
+      電波状態の判定は部屋単位のRSSI計算を使用します。
     </p>
     <p class="note">
       自動配置は優先度付きの貪欲法です。
@@ -542,7 +534,7 @@ button.danger { background: #991b1b; }
   <div id="canvas-container"></div>
   <div id="viewLabels"></div>
   <div id="hint">
-    ドラッグ：視点回転　スクロール：拡大・縮小　AP配置は左の2Dリモコンで操作
+    建物全体：ドラッグで回転・スクロールで拡大縮小　フロア表示：2D俯瞰
   </div>
 </section>
 
@@ -578,8 +570,16 @@ const USABLE_THRESHOLD = -75;
 const PRIORITY_WEIGHTS = [1, 2, 3];
 const PRIORITY_NAMES = ["通常", "中優先", "高優先"];
 
+// 立方体の最大サイズ
+const SIGNAL_CUBE_MAX = 2.15;
+
+// このRSSI以下では立方体を表示しない
+const SIGNAL_CUBE_MIN_RSSI = -90;
+
+// 立方体の大きさを決めるRSSI範囲
+const SIGNAL_CUBE_MAX_RSSI = -65;
+
 let apPrice = 54780;
-let apRange = 4.5;
 
 let aps = [];
 let rooms = [];
@@ -587,7 +587,7 @@ let rooms = [];
 let wallMeshes = [];
 let roomMeshes = [];
 let apMeshes = [];
-let rangeMeshes = [];
+let signalMeshes = [];
 let floorSlabMeshes = [];
 let priorityMeshes = [];
 
@@ -623,13 +623,13 @@ scene.add(directionalLight);
 
 const buildingGroup = new THREE.Group();
 const roomGroup = new THREE.Group();
-const rangeGroup = new THREE.Group();
+const signalGroup = new THREE.Group();
 const apGroup = new THREE.Group();
 const priorityGroup = new THREE.Group();
 
 scene.add(buildingGroup);
 scene.add(roomGroup);
-scene.add(rangeGroup);
+scene.add(signalGroup);
 scene.add(apGroup);
 scene.add(priorityGroup);
 
@@ -639,36 +639,42 @@ scene.add(priorityGroup);
 
 const cameraStates = {};
 
-function makeCameraState(target, radius, theta, phi) {
+function makeCameraState(target, radius, theta, phi, topDown = false) {
+  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 500);
+
   return {
     target: target.clone(),
     radius,
     theta,
     phi,
-    camera: new THREE.PerspectiveCamera(48, 1, 0.1, 500)
+    topDown,
+    camera
   };
 }
 
 cameraStates.single = makeCameraState(
-  new THREE.Vector3(0, 1.2, 0),
-  15,
-  Math.PI / 4,
-  1.0
+  new THREE.Vector3(0, 0, 0),
+  17,
+  0,
+  0.02,
+  true
 );
 
 cameraStates.overview = makeCameraState(
   new THREE.Vector3(0, 7, 0),
   29,
   Math.PI / 4,
-  1.0
+  1.0,
+  false
 );
 
 for (let floor = 1; floor <= 4; floor++) {
   cameraStates["floor" + floor] = makeCameraState(
-    new THREE.Vector3(0, (floor - 1) * FLOOR_HEIGHT + 1.2, 0),
-    15,
-    Math.PI / 4,
-    1.0
+    new THREE.Vector3(0, (floor - 1) * FLOOR_HEIGHT, 0),
+    17,
+    0,
+    0.02,
+    true
   );
 }
 
@@ -686,6 +692,20 @@ function getSelectedFloor() {
 }
 
 function updateCameraPosition(state) {
+
+  if (state.topDown) {
+    state.camera.position.set(
+      state.target.x,
+      state.target.y + state.radius,
+      state.target.z
+    );
+
+    state.camera.up.set(0, 0, -1);
+    state.camera.lookAt(state.target);
+    return;
+  }
+
+  state.camera.up.set(0, 1, 0);
 
   const sinPhi = Math.sin(state.phi);
 
@@ -757,6 +777,7 @@ function setVisibilityForFloor(floor) {
 
   for (const mesh of wallMeshes) {
     mesh.visible =
+      overview &&
       (showAll || mesh.userData.floor === floor) &&
       document.getElementById("wallMode").value !== "hidden";
   }
@@ -769,16 +790,8 @@ function setVisibilityForFloor(floor) {
     mesh.visible = showAll || mesh.userData.floor === floor;
   }
 
-  for (const mesh of rangeMeshes) {
-
-    const correctFloor =
-      showAll || mesh.userData.floor === floor;
-
-    const correctType = overview
-      ? mesh.userData.rangeType === "sphere"
-      : mesh.userData.rangeType === "circle";
-
-    mesh.visible = correctFloor && correctType;
+  for (const mesh of signalMeshes) {
+    mesh.visible = overview && (showAll || mesh.userData.floor === floor);
   }
 
   for (const mesh of priorityMeshes) {
@@ -1072,7 +1085,7 @@ function updateWallMode() {
 }
 
 /* =========================
-   AP・参考範囲描画
+   AP・電波セル描画
 ========================= */
 
 function clearAPMeshes() {
@@ -1083,14 +1096,14 @@ function clearAPMeshes() {
     mesh.material.dispose();
   }
 
-  for (const mesh of rangeMeshes) {
-    rangeGroup.remove(mesh);
+  for (const mesh of signalMeshes) {
+    signalGroup.remove(mesh);
     mesh.geometry.dispose();
     mesh.material.dispose();
   }
 
   apMeshes = [];
-  rangeMeshes = [];
+  signalMeshes = [];
 }
 
 function renderAPs() {
@@ -1101,72 +1114,6 @@ function renderAPs() {
 
     const room = getRoomById(ap.roomId);
     if (!room) continue;
-
-    const center = new THREE.Vector3(
-      room.x,
-      room.y + 1.4,
-      room.z
-    );
-
-    // 建物全体表示用：3D球体
-    const sphereGeometry = new THREE.SphereGeometry(
-      apRange,
-      24,
-      16
-    );
-
-    const sphereMaterial = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.065,
-      depthWrite: false,
-      side: THREE.DoubleSide
-    });
-
-    const sphereMesh = new THREE.Mesh(
-      sphereGeometry,
-      sphereMaterial
-    );
-
-    sphereMesh.position.copy(center);
-    sphereMesh.userData.floor = room.floor;
-    sphereMesh.userData.rangeType = "sphere";
-
-    rangeGroup.add(sphereMesh);
-    rangeMeshes.push(sphereMesh);
-
-    // 単独・4分割表示用：床面の2D円
-    const circleGeometry = new THREE.CircleGeometry(
-      apRange,
-      48
-    );
-
-    const circleMaterial = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.13,
-      depthWrite: false,
-      side: THREE.DoubleSide
-    });
-
-    const circleMesh = new THREE.Mesh(
-      circleGeometry,
-      circleMaterial
-    );
-
-    circleMesh.rotation.x = -Math.PI / 2;
-
-    circleMesh.position.set(
-      room.x,
-      room.y + 0.19,
-      room.z
-    );
-
-    circleMesh.userData.floor = room.floor;
-    circleMesh.userData.rangeType = "circle";
-
-    rangeGroup.add(circleMesh);
-    rangeMeshes.push(circleMesh);
 
     // AP本体
     const geometry = new THREE.SphereGeometry(
@@ -1184,7 +1131,12 @@ function renderAPs() {
 
     const mesh = new THREE.Mesh(geometry, material);
 
-    mesh.position.copy(center);
+    mesh.position.set(
+      room.x,
+      room.y + 1.4,
+      room.z
+    );
+
     mesh.userData.apId = ap.id;
     mesh.userData.floor = room.floor;
 
@@ -1193,6 +1145,102 @@ function renderAPs() {
   }
 
   updateRemoteGrid();
+  renderViews();
+}
+
+/* =========================
+   RSSIに応じた電波セル
+========================= */
+
+function getSignalCubeScale(rssi) {
+
+  if (!Number.isFinite(rssi) || rssi <= SIGNAL_CUBE_MIN_RSSI) {
+    return 0;
+  }
+
+  const ratio = THREE.MathUtils.clamp(
+    (rssi - SIGNAL_CUBE_MIN_RSSI) /
+    (SIGNAL_CUBE_MAX_RSSI - SIGNAL_CUBE_MIN_RSSI),
+    0,
+    1
+  );
+
+  return ratio * 0.90;
+}
+
+function getSignalColor(rssi) {
+
+  if (rssi >= GOOD_THRESHOLD) return 0x22c55e;
+  if (rssi >= USABLE_THRESHOLD) return 0xeab308;
+  if (rssi >= -85) return 0xf97316;
+
+  return 0xef4444;
+}
+
+function updateSignalCells() {
+
+  for (const mesh of signalMeshes) {
+    signalGroup.remove(mesh);
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+
+  signalMeshes = [];
+
+  if (getViewMode() !== "overview") {
+    renderViews();
+    return;
+  }
+
+  const coverageMap = new Map(
+    currentCoverage.map(item => [item.roomId, item])
+  );
+
+  const baseGeometry = new THREE.BoxGeometry(
+    SIGNAL_CUBE_MAX,
+    SIGNAL_CUBE_MAX,
+    SIGNAL_CUBE_MAX
+  );
+
+  for (const room of rooms) {
+
+    const result = coverageMap.get(room.id);
+    if (!result) continue;
+
+    const scale = getSignalCubeScale(result.rssi);
+
+    if (scale <= 0) continue;
+
+    const cube = new THREE.Mesh(
+      baseGeometry,
+      new THREE.MeshStandardMaterial({
+        color: getSignalColor(result.rssi),
+        transparent: true,
+        opacity: 0.78,
+        roughness: 0.55,
+        metalness: 0.0
+      })
+    );
+
+    cube.scale.setScalar(scale);
+
+    const actualSize = SIGNAL_CUBE_MAX * scale;
+
+    // 床面より少し上から立方体を配置
+    cube.position.set(
+      room.x,
+      room.y + 0.18 + actualSize / 2,
+      room.z
+    );
+
+    cube.userData.roomId = room.id;
+    cube.userData.floor = room.floor;
+    cube.userData.rssi = result.rssi;
+
+    signalGroup.add(cube);
+    signalMeshes.push(cube);
+  }
+
   renderViews();
 }
 
@@ -1472,6 +1520,7 @@ function calculateCoverage() {
 
   updateRoomColors();
   updatePriorityMarkers();
+  updateSignalCells();
 
   const totalCoverage = rooms.length
     ? usableCount / rooms.length * 100
@@ -1719,27 +1768,35 @@ function updateDisplayMode() {
 
     state.target.set(
       0,
-      (floor - 1) * FLOOR_HEIGHT + 1.2,
+      (floor - 1) * FLOOR_HEIGHT,
       0
     );
 
-    state.radius = 15;
+    state.radius = 17;
+    state.topDown = true;
   }
 
   if (mode === "overview") {
     cameraStates.overview.target.set(0, 7, 0);
+    cameraStates.overview.topDown = false;
   }
 
   if (mode === "quad") {
     for (let floor = 1; floor <= 4; floor++) {
-      cameraStates["floor" + floor].target.set(
+      const state = cameraStates["floor" + floor];
+
+      state.target.set(
         0,
-        (floor - 1) * FLOOR_HEIGHT + 1.2,
+        (floor - 1) * FLOOR_HEIGHT,
         0
       );
+
+      state.radius = 17;
+      state.topDown = true;
     }
   }
 
+  updateSignalCells();
   renderViews();
 }
 
@@ -1778,6 +1835,8 @@ container.addEventListener("pointerdown", event => {
 
   const view = getPointerView(event.clientX, event.clientY);
   if (!view) return;
+
+  if (view.state.topDown) return;
 
   activePointer = {
     pointerId: event.pointerId,
@@ -1935,7 +1994,7 @@ document.getElementById("deviceProfile").addEventListener(
   }
 );
 
-function bindSlider(id, outputId, suffix, callback) {
+function bindSlider(id, outputId, suffix) {
 
   const slider = document.getElementById(id);
   const output = document.getElementById(outputId);
@@ -1948,8 +2007,6 @@ function bindSlider(id, outputId, suffix, callback) {
       id === "budget"
         ? `${value.toLocaleString()}円`
         : `${value}${suffix}`;
-
-    if (callback) callback(value);
   });
 
   slider.addEventListener("change", () => {
@@ -1962,11 +2019,6 @@ bindSlider("target", "targetValue", "%");
 bindSlider("power", "powerValue", " dBm");
 bindSlider("wallLoss", "wallLossValue", " dB");
 bindSlider("floorLoss", "floorLossValue", " dB");
-
-bindSlider("range", "rangeValue", " m", value => {
-  apRange = value;
-  renderAPs();
-});
 
 /* =========================
    初期化
