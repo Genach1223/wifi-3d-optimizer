@@ -3583,6 +3583,45 @@ if (document.readyState !== "loading") {
 }
 
 </script>
+ <script type="module">
+(async function () {
+  const modules = document.querySelectorAll('script[type="module"]');
+  const main = modules[modules.length - 1];
+
+  const box = document.createElement("div");
+  box.style.cssText =
+    "position:fixed;top:150px;left:10px;right:10px;" +
+    "z-index:999999;background:#553b80;color:white;" +
+    "padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;";
+
+  document.body.appendChild(box);
+  box.textContent = "ネイティブモジュール構文検査中";
+
+  try {
+    let source = main.textContent;
+
+    source = source.replace(
+      /^\s*import\s+\*\s+as\s+THREE\s+from\s+["'][^"']+["'];?\s*/m,
+      ""
+    );
+
+    const testSource = "if (false) {\n" + source + "\n}";
+    const blob = new Blob([testSource], { type: "text/javascript" });
+    const url = URL.createObjectURL(blob);
+
+    try {
+      await import(url);
+      box.textContent = "NATIVE MODULE PARSE OK";
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch (error) {
+    box.textContent =
+      "NATIVE MODULE PARSE ERROR\n" +
+      error.name + "：" + error.message;
+  }
+})();
+</script>
   <script>
 (function () {
   const modules = document.querySelectorAll('script[type="module"]');
