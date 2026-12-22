@@ -3586,7 +3586,9 @@ if (document.readyState !== "loading") {
  <script type="module">
 (async function () {
   const modules = document.querySelectorAll('script[type="module"]');
-  const main = modules[modules.length - 1];
+const main = Array.from(modules).find(
+  script => script.textContent.includes("window.__wifiModuleStarted = true;")
+);
 
   const box = document.createElement("div");
   box.style.cssText =
@@ -3625,7 +3627,9 @@ if (document.readyState !== "loading") {
   <script>
 (function () {
   const modules = document.querySelectorAll('script[type="module"]');
-  const main = modules[modules.length - 1];
+  const main = Array.from(modules).find(
+  script => script.textContent.includes("window.__wifiModuleStarted = true;")
+);
 
   const box = document.createElement("div");
   box.style.cssText =
