@@ -739,9 +739,10 @@ hr {
       box = document.createElement("div");
       box.id = "bootError";
       box.style.cssText =
-        "position:fixed;z-index:99999;top:10px;left:10px;right:10px;" +
-        "padding:16px;background:#7b2020;color:white;font-size:14px;" +
-        "white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;";
+  "position:fixed;z-index:999999;top:10px;left:10px;right:10px;" +
+  "max-height:70vh;overflow-y:auto;overflow-x:hidden;" +
+  "padding:16px;background:#7b2020;color:white;font-size:14px;" +
+  "white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;";
       document.body.appendChild(box);
     }
     box.textContent = "JavaScript診断エラー\n" + message;
