@@ -1203,99 +1203,6 @@ function updateBuildingSummary() {
     `階数：${b.floors}階 / 階高：${b.floorHeight}m`;
 }
 
-function renderFloorShapeControls() {
-  const container = $("floorShapeControls");
-  if (!container) return;
-
-  container.innerHTML = "";
-
-  for (let floor = 1; floor <= state.building.floors; floor++) {
-    const wrapper = document.createElement("div");
-    wrapper.className = "field";
-
-    const label = document.createElement("label");
-    label.textContent = `${floor}階の形状`;
-
-    const select = document.createElement("select");
-    select.dataset.floor = String(floor);
-
-    SHAPE_OPTIONS.forEach(([value, text]) => {
-      const option = document.createElement("option");
-      option.value = value;
-      option.textContent = text;
-      select.appendChild(option);
-    });
-
-    select.value = getFloorShape(floor);
-
-    select.addEventListener("change", () => {
-      const entry = state.building.floorShapes.find(
-        item => item.floor === floor
-      );
-
-      if (entry) entry.shape = select.value;
-    });
-
-    wrapper.append(label, select);
-    container.appendChild(wrapper);
-  }
-}
-
-function updateProfileInfo() {
-  const profile = getProfile(state.selectedProfile);
-  if (!profile) return;
-
-  $("profileInfo").innerHTML =
-    `機種：<b>${profile.model}</b><br>` +
-    `価格：${yen(profile.price)}<br>` +
-    `2.4GHz送信出力：${profile.txPower["2.4"]}dBm<br>` +
-    `5GHz送信出力：${profile.txPower["5"]}dBm<br>` +
-    `データ状態：${profile.verified}<br>` +
-    `<span class="muted">※初期仮定値。実製品仕様ではありません。</span>`;
-}
-
-function applyBuildingSettings() {
-  const floors = Number($("floorCount").value);
-  const floorHeight = Number($("floorHeight").value);
-  const cellWidth = Number($("cellWidth").value);
-  const cellDepth = Number($("cellDepth").value);
-
-  if (
-    !Number.isInteger(floors) ||
-    floors < 1 || floors > 10 ||
-    !Number.isFinite(floorHeight) ||
-    floorHeight < 2 || floorHeight > 8 ||
-    !Number.isFinite(cellWidth) ||
-    cellWidth < 2 || cellWidth > 20 ||
-    !Number.isFinite(cellDepth) ||
-    cellDepth < 2 || cellDepth > 20
-  ) {
-    alert("建物寸法の入力値を確認してください。");
-    return;
-  }
-
-  const oldShapes = state.building.floorShapes;
-
-  state.building = {
-    floors,
-    floorHeight,
-    cellWidth,
-    cellDepth,
-    floorShapes: Array.from({ length: floors }, (_, i) => {
-      const floor = i + 1;
-      const old = oldShapes.find(item => item.floor === floor);
-
-      return {
-        floor,
-        shape: old ? old.shape : "rectangle"
-      };
-    })
-  };
-
-  generateBuilding();
-  renderFloorShapeControls();
-  recalculateAll();
-}
 
 /* =========================================================
    09. デモ配置
@@ -1960,19 +1867,6 @@ function showOptimizationResult(result) {
    15. 一括再計算
 ========================================================= */
 
-function recalculateAll() {
-  state.results = calculateAllZones();
-
-  updateStats();
-  updateSelectedZoneInfo();
-  updateAssumptionSummary();
-
-  if (state.initialized) {
-    render3D();
-    renderFloor2D();
-    renderFloorComparison();
-  }
-}
 
 function updateAssumptionSummary() {
   const settings = getSettings();
