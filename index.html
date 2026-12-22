@@ -2064,10 +2064,10 @@ function setup3DControls() {
 
     const spherical = new THREE.Spherical().setFromVector3(offset);
 
-    spherical.theta -= dx * 0.006;
+    spherical.theta -= dx * 0.012;
     spherical.phi = Math.max(
       0.15,
-      Math.min(Math.PI / 2.05, spherical.phi + dy * 0.006)
+      Math.min(Math.PI / 2.05, spherical.phi + dy * 0.012)
     );
 
     offset.setFromSpherical(spherical);
