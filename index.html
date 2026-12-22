@@ -3473,12 +3473,12 @@ if (document.readyState !== "loading") {
 }
 
 </script>
- <script type="module">
+<script type="module">
 (async function () {
   const modules = document.querySelectorAll('script[type="module"]');
-const main = Array.from(modules).find(
-  script => script.textContent.includes("window.__wifiModuleStarted = true;")
-);
+  const main = Array.from(modules).find(
+    script => script.textContent.includes("window.__wifiModuleStarted = true;")
+  );
 
   const box = document.createElement("div");
   box.style.cssText =
@@ -3487,30 +3487,38 @@ const main = Array.from(modules).find(
     "padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;";
 
   document.body.appendChild(box);
-  box.textContent = "ネイティブモジュール構文検査中";
+  box.textContent = "正確なモジュール構文検査中";
 
   try {
+    if (!main) throw new Error("本体モジュールが見つかりません");
+
     let source = main.textContent;
 
     source = source.replace(
-      /^\s*import\s+\*\s+as\s+THREE\s+from\s+["'][^"']+["'];?\s*/m,
-      ""
+      /(^\s*import\s+\*\s+as\s+THREE\s+from\s+["'][^"']+["'];?)/m,
+      '$1\nthrow new Error("__PARSE_ONLY_STOP__");'
     );
 
-const testSource = "async function __parseOnly() {\n" + source + "\n}";
-    const blob = new Blob([testSource], { type: "text/javascript" });
+    const blob = new Blob([source], { type: "text/javascript" });
     const url = URL.createObjectURL(blob);
 
     try {
       await import(url);
-      box.textContent = "NATIVE MODULE PARSE OK";
+      box.textContent = "検査異常：停止処理まで到達しませんでした";
+    } catch (error) {
+      if (error.message === "__PARSE_ONLY_STOP__") {
+        box.textContent = "正確なモジュール構文検査：OK";
+      } else {
+        box.textContent =
+          "正確なモジュール検査：ERROR\n" +
+          error.name + "：" + error.message;
+      }
     } finally {
       URL.revokeObjectURL(url);
     }
   } catch (error) {
     box.textContent =
-      "NATIVE MODULE PARSE ERROR\n" +
-      error.name + "：" + error.message;
+      "検査エラー\n" + error.name + "：" + error.message;
   }
 })();
 </script>
