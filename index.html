@@ -342,6 +342,13 @@ hr {
     padding: 9px 8px;
   }
 }
+  .dev-only {
+  display: none !important;
+}
+
+body.dev-mode .dev-only {
+  display: block !important;
+}
 </style>
 </head>
 
@@ -3559,6 +3566,20 @@ if (document.readyState !== "loading") {
   }
 
   document.body.appendChild(box);
+})();
+</script>
+  <script>
+(function () {
+  const button = document.getElementById("devModeToggle");
+  if (!button) return;
+
+  button.addEventListener("click", function () {
+    document.body.classList.toggle("dev-mode");
+
+    button.textContent = document.body.classList.contains("dev-mode")
+      ? "開発者モード：ON"
+      : "開発者モード：OFF";
+  });
 })();
 </script>
 </body>
