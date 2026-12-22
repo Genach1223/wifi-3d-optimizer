@@ -1937,7 +1937,11 @@ function getZoneById(id) {
 }
 
 function getZoneResult(id) {
-  return state.results?.[id] || state.roomResults?.[id] || null;
+  if (Array.isArray(state.results)) {
+    return state.results.find(item => item.zoneId === id) || null;
+  }
+
+  return state.roomResults?.[id] || null;
 }
 
 function getSignalColor(rssi) {
@@ -1997,7 +2001,7 @@ function setText(id, value) {
 
 function init3D() {
   const container = getElement("view3d");
-  if (!container || !window.THREE) return;
+  if (!container)  return;
 
   if (state.renderer) {
     state.renderer.dispose();
@@ -2930,14 +2934,16 @@ function applyRFSettings() {
 // ---------- 機種・予算表示 ----------
 
 function updateProfileInfo() {
-  const profileId = getElement("deviceProfile")?.value;
-  const profile = profileDB.find(p => p.id === profileId);
+  const profileId = getElement("deviceProfile")?.value || state.selectedProfile;
+  const profile = profileDB[profileId];
 
   const el = getElement("profileInfo");
   if (!el || !profile) return;
 
+  state.selectedProfile = profileId;
+
   el.textContent =
-    `${profile.manufacturer} / ${profile.model} / ${profile.price.toLocaleString("ja-JP")}円 / 仮登録値`;
+    `${profile.model} / ${profile.price.toLocaleString("ja-JP")}円 / 仮登録値`;
 }
 
 function updateBudgetDisplay() {
