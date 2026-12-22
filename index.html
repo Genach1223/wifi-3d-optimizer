@@ -753,7 +753,7 @@ hr {
       "\n場所：" + (e.filename || "") +
       "\n行：" + (e.lineno || "")
     );
-  });
+    }, true);
 
   window.addEventListener("unhandledrejection", function (e) {
     showError("Promiseエラー：" + String(e.reason));
