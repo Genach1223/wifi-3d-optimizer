@@ -1979,7 +1979,6 @@ function getProfileName(profileId) {
   const profile = profileDB[profileId];
   return profile ? profile.model : "未登録";
 }
-}
 
 function getAPProfile(ap) {
   return profileDB[ap.profileId] || null;
