@@ -1972,12 +1972,13 @@ function getZoneRSSI(zone) {
 }
 
 function getProfileName(profileId) {
-  const profile = profileDB.find(p => p.id === profileId);
+  const profile = profileDB[profileId];
   return profile ? profile.model : "未登録";
+}
 }
 
 function getAPProfile(ap) {
-  return profileDB.find(p => p.id === ap.profileId) || null;
+  return profileDB[ap.profileId] || null;
 }
 
 function getAPPosition(ap) {
