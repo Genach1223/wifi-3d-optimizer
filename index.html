@@ -3567,6 +3567,36 @@ if (document.readyState !== "loading") {
 }
 
 </script>
+  <script>
+(function () {
+  const modules = document.querySelectorAll('script[type="module"]');
+  const main = modules[modules.length - 1];
+
+  const box = document.createElement("div");
+  box.style.cssText =
+    "position:fixed;top:100px;left:10px;right:10px;" +
+    "z-index:999999;background:#174b80;color:white;" +
+    "padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;";
+
+  try {
+    let source = main.textContent;
+
+    source = source.replace(
+      /^\s*import\s+\*\s+as\s+THREE\s+from\s+["'][^"']+["'];?\s*/m,
+      ""
+    );
+
+    new Function(source);
+    box.textContent = "本体構文検査：OK";
+  } catch (error) {
+    box.textContent =
+      "本体構文検査：ERROR\n" +
+      error.name + "\n" + error.message;
+  }
+
+  document.body.appendChild(box);
+})();
+</script>
 </body>
 </html>
 
