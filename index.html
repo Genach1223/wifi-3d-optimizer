@@ -549,7 +549,27 @@ hr {
       <button id="resetPriorities">優先度リセット</button>
     </div>
   </section>
+ <!-- 2D表示 -->
+  <section class="panel">
+ <h2>05. フロア別 2D操作</h2>
 
+    <div class="toolbar">
+      <button id="floorViewHeat" class="active">RSSIヒートマップ</button>
+      <button id="floorViewPlain">区画表示</button>
+      <button id="floorViewPriority">優先度表示</button>
+    </div>
+
+    <div class="field">
+      <label for="floorViewSelect">表示階</label>
+      <select id="floorViewSelect"></select>
+    </div>
+
+    <canvas id="floorCanvas" width="600" height="420"></canvas>
+
+    <div class="small muted" style="margin-top:8px">
+      区画をタップしてAP設置・削除・優先度指定を行います。
+    </div>
+  </section>
   <!-- 最適化 -->
   <section class="panel">
     <h2>05. 配置最適化</h2>
@@ -660,27 +680,7 @@ hr {
     </div>
   </section>
 
-  <!-- 2D表示 -->
-  <section class="panel">
-    <h2>09. フロア別 2D操作</h2>
-
-    <div class="toolbar">
-      <button id="floorViewHeat" class="active">RSSIヒートマップ</button>
-      <button id="floorViewPlain">区画表示</button>
-      <button id="floorViewPriority">優先度表示</button>
-    </div>
-
-    <div class="field">
-      <label for="floorViewSelect">表示階</label>
-      <select id="floorViewSelect"></select>
-    </div>
-
-    <canvas id="floorCanvas" width="600" height="420"></canvas>
-
-    <div class="small muted" style="margin-top:8px">
-      区画をタップしてAP設置・削除・優先度指定を行います。
-    </div>
-  </section>
+ 
 
   <!-- フロア比較 -->
   <section class="panel">
