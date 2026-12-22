@@ -739,10 +739,9 @@ hr {
       box = document.createElement("div");
       box.id = "bootError";
       box.style.cssText =
-  "position:fixed;z-index:999999;top:10px;left:10px;right:10px;" +
-  "max-height:70vh;overflow-y:auto;overflow-x:hidden;" +
+  "position:relative;margin:12px;z-index:999999;" +
   "padding:16px;background:#7b2020;color:white;font-size:14px;" +
-  "white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;";
+  "white-space:pre-wrap;overflow-wrap:anywhere;";
       document.body.appendChild(box);
     }
     box.textContent = "JavaScript診断エラー\n" + message;
@@ -3608,7 +3607,7 @@ const main = Array.from(modules).find(
       ""
     );
 
-    const testSource = "if (false) {\n" + source + "\n}";
+const testSource = "async function __parseOnly() {\n" + source + "\n}";
     const blob = new Blob([testSource], { type: "text/javascript" });
     const url = URL.createObjectURL(blob);
 
