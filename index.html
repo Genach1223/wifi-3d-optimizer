@@ -731,9 +731,45 @@ hr {
 </div>
 </main>
 
+<script>
+(function () {
+  function showError(message) {
+    let box = document.getElementById("bootError");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "bootError";
+      box.style.cssText =
+        "position:fixed;z-index:99999;top:10px;left:10px;right:10px;" +
+        "padding:16px;background:#7b2020;color:white;font-size:14px;" +
+        "white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;";
+      document.body.appendChild(box);
+    }
+    box.textContent = "JavaScript診断エラー\n" + message;
+  }
+
+  window.addEventListener("error", function (e) {
+    showError(
+      (e.message || "読み込みエラー") +
+      "\n場所：" + (e.filename || "") +
+      "\n行：" + (e.lineno || "")
+    );
+  });
+
+  window.addEventListener("unhandledrejection", function (e) {
+    showError("Promiseエラー：" + String(e.reason));
+  });
+
+  setTimeout(function () {
+    if (!window.__wifiModuleStarted) {
+      showError("Three.jsまたはJavaScriptモジュールの起動に失敗しています。");
+    }
+  }, 5000);
+})();
+</script>
+
 <script type="module">
 import * as THREE from "three";
-
+window.__wifiModuleStarted = true;
 /* =========================================================
    01. 基本定数
 ========================================================= */
