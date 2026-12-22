@@ -2005,10 +2005,6 @@ function getAPList() {
   return state.accessPoints || state.aps || [];
 }
 
-function getZoneById(id) {
-  return state.zones.find(z => z.id === id);
-}
-
 function getZoneResult(id) {
   if (Array.isArray(state.results)) {
     return state.results.find(item => item.zoneId === id) || null;
