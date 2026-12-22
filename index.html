@@ -789,6 +789,22 @@ import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js")
 </script>
 
 <script type="module">
+import * as TEST_THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+
+const box = document.createElement("div");
+
+box.style.cssText =
+  "position:fixed;top:55px;left:10px;z-index:999999;" +
+  "background:#176b40;color:white;padding:14px;" +
+  "font-size:14px;overflow-wrap:anywhere;";
+
+box.textContent =
+  "STATIC THREE IMPORT OK：Revision " + TEST_THREE.REVISION;
+
+document.body.appendChild(box);
+</script>
+
+<script type="module">
   import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 window.__wifiModuleStarted = true;
 /* =========================================================
