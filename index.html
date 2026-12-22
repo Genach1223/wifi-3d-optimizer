@@ -768,10 +768,24 @@ hr {
 </script>
 
 <script type="module">
-document.body.insertAdjacentHTML(
-  "afterbegin",
-  '<div style="background:#1768b5;color:white;padding:12px;position:relative;z-index:99999">INDEPENDENT MODULE TEST OK</div>'
-);
+const box = document.createElement("div");
+
+box.style.cssText =
+  "position:fixed;top:10px;left:10px;z-index:999999;" +
+  "background:#1768b5;color:white;padding:14px;" +
+  "font-size:14px;overflow-wrap:anywhere;";
+
+box.textContent = "MODULE OK：Three.js確認中";
+document.body.appendChild(box);
+
+import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js")
+  .then(THREE => {
+    box.textContent = "THREE IMPORT OK：Revision " + THREE.REVISION;
+  })
+  .catch(error => {
+    box.textContent =
+      "THREE IMPORT FAILED：" + error.name + "：" + error.message;
+  });
 </script>
 
 <script type="module">
