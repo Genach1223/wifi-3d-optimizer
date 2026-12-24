@@ -3200,8 +3200,8 @@ function exportPDF() {
 
       <h2>2. 配置・費用</h2>
       <table>
-        <tr><th>AP総数</th><td>${stats.apCount}台</td></tr>
-        <tr><th>合計費用</th><td>${stats.totalCost.toLocaleString("ja-JP")}円</td></tr>
+        <tr><th>AP総数</th><td>${state.accessPoints.length}台</td></tr>
+        <tr><th>合計費用</th><td>${stats.cost.toLocaleString("ja-JP")}円</td></tr>
         <tr><th>予算</th><td>${Number(state.budget || 0).toLocaleString("ja-JP")}円</td></tr>
         <tr><th>全体カバー率</th><td>${stats.coverage.toFixed(1)}%</td></tr>
         <tr><th>優先エリアカバー率</th><td>${stats.priorityCoverage === null ? "対象なし" : stats.priorityCoverage.toFixed(1) + "%"}</td></tr>
