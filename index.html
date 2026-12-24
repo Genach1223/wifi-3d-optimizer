@@ -3128,12 +3128,7 @@ function exportJSON() {
 // ---------- PDF相当の提案書出力 ----------
 
 function exportPDF() {
-  const win = window.open("", "_blank");
-
-if (!win) {
-  alert("印刷画面を開けませんでした。ブラウザのポップアップ設定を確認してください。");
-  return;
-}
+ 
   const stats = calculateStatistics();
 
   const apRows = getAPList().map(ap => {
